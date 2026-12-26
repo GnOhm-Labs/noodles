@@ -3,6 +3,10 @@
 **norns on Windows.** Noodles runs [norns](https://monome.org/docs/norns/), the sound computer by
 monome, on a Windows PC: as a program, which you can also play from your DAW or from VCV Rack 2.
 
+**The Windows port is by GnOhm-Labs, made together with [Claude Code](https://claude.com/claude-code):**
+the ideas, the choices and the testing on real hardware are GnOhm-Labs'; Claude, Anthropic's AI, wrote
+much of the code with me.
+
 ## One norns, three ways to reach it
 
 **The Noodles program is the norns.** It runs the scripts and makes the sound. The VST3 bridge and
@@ -36,7 +40,7 @@ An unofficial port, **not made or supported by monome**, built on
 - [A script does not work: what we need](GETTING-SCRIPTS.md#a-script-does-not-work-what-we-need)
 - [Report a problem](../../issues/new/choose) (please ask here, not at monome)
 - [What was changed for Windows](windows/CHANGES.md)
-- [Credits](CREDITS.md): the people whose work this is. The Windows port was built with Claude, Anthropic's AI
+- [Credits](CREDITS.md): the people whose work this is
 
 ## Windows 11 and Windows 10
 
@@ -121,6 +125,18 @@ With extra modules for CC, grid, arc and the X/Y pad:
   <img src="windows/guide/module-arc.png" height="300" alt="Arc module">
   <img src="windows/guide/module-xy.png" height="300" alt="XY module">
 </p>
+
+## What is ours, and what comes from others
+
+| Part | Who made it |
+|---|---|
+| The Windows port: the program, the VST3 and VCV Rack bridges, the Electra One preset and the manual | GnOhm-Labs/Claude Code |
+| [norns](https://github.com/monome/norns), maiden and libmonome | [monome](https://monome.org) and contributors |
+| [Verdandi](https://github.com/ha1dcre/verdandi), the macOS port this starts from, with its script builder and Weave | ha1dcre |
+| SuperCollider, sc3-plugins and JACK | Their authors and communities |
+| Plugin interface: the VST 3 SDK | Steinberg |
+
+Everyone is listed in the [credits](CREDITS.md).
 
 ---
 

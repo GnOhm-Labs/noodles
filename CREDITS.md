@@ -4,7 +4,7 @@ Noodles is mostly other people's work. Thank you to all of them.
 
 ## The Windows port
 
-Made by the Noodles author, **KalleGnOhm**, together with **Claude** (Anthropic's AI, through Claude Code), which wrote much of the
+Made by **GnOhm-Labs** (KalleGnOhm, the Noodles author) together with **Claude** (Anthropic's AI, through Claude Code), which wrote much of the
 Windows code, the Electra One preset and the manual, with the author directing and testing on real hardware.
 
 ## norns
@@ -47,6 +47,6 @@ Working with a hardware norns was tested on freepoet's
 
 ## Noodles
 
-The Windows port is by **KalleGnOhm**, written together with [Claude](https://claude.com/claude-code).
+The Windows port is by **GnOhm-Labs/Claude Code**: KalleGnOhm, written together with [Claude](https://claude.com/claude-code).
 
 *Missing someone, or want your entry changed? [Please say](../../issues/new/choose).*
