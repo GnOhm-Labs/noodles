@@ -162,7 +162,7 @@ def collect(package, repo, sc, root):
     with open(skin, encoding='utf-8') as f:
         version = re.search(r'NOODLES_VERSION "([^"]*)"', f.read()).group(1)
     own = [
-        ('Noodles (norns, Verdandi)', version, 'GPL-3.0', 'in noodles\\ (https://github.com/KalleGnOhm/noodles)', [repo]),
+        ('Noodles (norns, Verdandi)', version, 'GPL-3.0', 'in noodles\\ (https://github.com/GnOhm-Labs/noodles)', [repo]),
         ('sc3-plugins', '3.14.1', 'GPL-2.0-or-later, parts GPL-3.0', 'https://github.com/supercollider/sc3-plugins',
          []),
         ('SuperCollider', '3.14.1', 'GPL-3.0; Qt 6 with it: LGPL-3.0 (https://download.qt.io/)',
