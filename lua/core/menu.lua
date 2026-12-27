@@ -354,6 +354,24 @@ _norns.send_loaded_script = function()
   _norns.send_script(folder)
 end
 
+-- SETUP > "report a problem" (Windows): what the report says about the running script
+-- (windows/report.ps1 reads it)
+_norns.report_facts = function()
+  local f = io.open(_path.data .. "noodles_report.txt", "w")
+  if not f then return end
+  local path = norns.state.script or ""
+  local folder = path:sub(1, #_path.code) == _path.code and path:sub(#_path.code + 1):match("^([^/]+)/") or ""
+  f:write("script: ", norns.state.name or "none", "\n")
+  f:write("folder: ", folder, "\n")
+  if _norns.hw_on and _norns.hw_on() then f:write("HARD is on: controlling a hardware norns\n") end
+  f:write("\nsettings:\n")
+  for i, p in ipairs(params.params) do
+    local ok, value = pcall(params.string, params, i)
+    if ok and p.id and params:visible(i) then f:write("  ", tostring(p.id), " = ", tostring(value), "\n") end
+  end
+  f:close()
+end
+
 -- a file dropped on Noodles (windows/vst3/drop_sample.h) goes into the running script, if it
 -- has a parameter for a file: the first one still empty, else the first
 _norns.load_dropped = function()

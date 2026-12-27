@@ -7,7 +7,7 @@ body:
     attributes:
       label: Noodles version
       description: In the top right corner of the window.
-      placeholder: ver.0.1.4
+      placeholder: ver.0.1.5
     validations:
       required: true
   - type: dropdown
@@ -36,8 +36,8 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs
+      label: Report file or logs
       description: >-
-        norns.log and sclang.log from the norns-home folder inside the Noodles folder: drag them
-        in here. Reports are public once the project is, and logs can show your Windows user name
-        and folder names, so look through them first.
+        In Noodles pick SETUP > Report a problem, and drag the zip it puts on your desktop in here.
+        Without it: norns.log and sclang.log from the norns-home folder inside the Noodles folder.
+        Everything here can be read by anyone.

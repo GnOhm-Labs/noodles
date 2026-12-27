@@ -1081,6 +1081,17 @@ static void button_down(int x, int y, int clicks) {
     }
 }
 
+// SETUP > Report a problem: windows/report.ps1 asks and saves. it is started from here, not
+// from lua, so that it opens even when norns itself is what hangs
+static void report_problem(void) {
+    run_lua("_norns.report_facts()");
+    const char *script = getenv("NORNS_REPORT"), *home = getenv("NORNS_REPORT_HOME");
+    if (!script || !home) return;
+    const std::string args = std::string("-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"") + script +
+                             "\" -NornsHome \"" + home + "\" -Version " NOODLES_VERSION;
+    ShellExecuteA(NULL, "open", "powershell.exe", args.c_str(), NULL, SW_HIDE);
+}
+
 // the buttons that act on a click, here and in the plugin's window
 static void button_press(int c) {
     if (c == SKIN_SETUP) {
@@ -1094,6 +1105,7 @@ static void button_press(int c) {
         if (script == 2) get_script();
         if (script == 3) hw_switch(hw_state() == HW_OFF);
         if (script == 4) install_script();
+        if (script == 5) report_problem();
         if (!controller.empty()) {
             // a long bracket, so that no name needs escaping
             run_lua(("_norns.midi_controller([==[" + controller + "]==])").c_str());

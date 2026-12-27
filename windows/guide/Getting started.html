@@ -172,7 +172,7 @@ before switching a microphone on.</p>
   <li>Live input (<b>OFF / MIC / SYS</b>; right-click it to choose which input), then <b>GRID, ARC, XY, KEYS, CROW</b>: on-screen devices.</li>
   <li><b>MAIDEN</b> (edit and get scripts) and <b>MANUAL</b>, both in your browser.</li>
   <li><b>HARD</b>: work a real norns on your network. The blue light means it is on.</li>
-  <li><b>SETUP</b>: MIDI controller, soundcard, sample rate, buffer, and sending scripts to a norns.</li>
+  <li><b>SETUP</b>: MIDI controller, soundcard, sample rate, buffer, sending scripts to a norns, and reporting a problem.</li>
   <li>The <b>arrow</b> shows and hides the 16 knobs.</li>
   <li>The <b>16 knobs</b> (below).</li>
 </ol>
@@ -541,10 +541,15 @@ in Noodles, the plugin and Rack, and it all works with <a href="#hard">HARD</a> 
 </table>
 
 <h2 id="report">Reporting a problem</h2>
-<p>Use <a href="https://github.com/GnOhm-Labs/noodles/issues">the Noodles page on GitHub</a> (a free account is needed),
-not monome: they have nothing to do with this port. Say your version (top corner of the window), what you did, what
-happened and which script. <code>norns.log</code> and <code>sclang.log</code> from <code>norns-home</code> help a lot; they can
-show your Windows user name, so look through them first.</p>
+<p>Press <b>SETUP &gt; Report a problem</b>. Write what you did, what you expected and what happened, then <b>Save
+report</b>. Noodles puts one zip on your desktop with your words, the running script's settings, the logs and your
+Noodles, Windows and soundcard versions, and opens the report form on
+<a href="https://github.com/GnOhm-Labs/noodles/issues">the Noodles page on GitHub</a>, filled in. Drag the zip into
+the form and submit it.</p>
+<p>Nothing is sent by itself. The form needs a free GitHub account, and what you attach there can be read by anyone:
+your Windows user folder, user name and network addresses are blanked out in the zip. The script's code goes in only
+if you tick the box. Without an account, give the zip to whoever helps you. Please do not take Noodles problems to
+monome: they have nothing to do with this port.</p>
 <p>Noodles is free, under the GPL-3.0. The licenses of everything in it are in the <code>Licenses</code> folder.
 VST is a registered trademark of Steinberg Media Technologies GmbH.</p>
 </main>

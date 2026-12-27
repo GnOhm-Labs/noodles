@@ -94,6 +94,10 @@ These are third-party downloads that live beside the repository:
 - The dots on the arc knobs no longer jump while you turn them, or wander on a ring whose lights move by themselves.
   They follow the lights while the X/Y pad or a CC knob moves.
 
+## 0.1.5
+- SETUP > Report a problem: one zip on the desktop (your words, the running script's settings, the logs and
+  the versions) and the report form on GitHub, filled in. Nothing is sent by itself.
+
 ## 0.1.3
 - Electra One: touch the middle of a knob on the ARC page to push it.
 - The dot on an on-screen arc knob is the same in the program, the plugin and Rack. It moves when you turn
