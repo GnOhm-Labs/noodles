@@ -1,4 +1,4 @@
--- electragrid: an Electra One mk2 running the "Noodles" preset is Noodles' buttons,
+-- electractrl: an Electra One mk2 running the "Noodles" preset is Noodles' buttons,
 -- keys and knobs, a 16 x 8 grid, a four ring arc, 16 CC knobs and an X/Y pad.
 --
 -- works on grid slot 1. the script's lights are copied to the Electra, and the
@@ -84,8 +84,29 @@ end
 clear()
 forget()
 
+-- over 5-pin MIDI the Electra has no name of its own: it is whatever port its cables are
+-- on, picked in SYSTEM > MODS > electractrl. nil: found by its USB name
+local device_file = _path.data .. "electractrl/_device"
+local chosen
+do
+  local f = io.open(device_file)
+  if f then chosen = f:read("l"); f:close() end
+  if chosen == "" then chosen = nil end
+end
+
+local function is_electra(name)
+  if chosen then return name == chosen end
+  return name:find("^Electra Controller") ~= nil
+end
+
 -- the Electra's second USB port: editors and DAWs tend to hold the first
 local function output()
+  if chosen then
+    for _, d in pairs(midi.devices) do
+      if d.name == chosen then return d end
+    end
+    return nil
+  end
   local first
   for _, d in pairs(midi.devices) do
     if d.name == "Electra Controller 2" then return d end
@@ -281,12 +302,130 @@ local function amount_moved(slot, percent)
   end
 end
 
+-- on a norns by itself there is no Noodles to hold the knobs, the X/Y pad and the
+-- volume, so the mod does: SYSTEM > MODS > electractrl picks the parameters, kept for
+-- each script. inside Noodles none of this runs
+local function standalone() return not _norns.window_remote end
+
+local own = { script = nil, ids = {} }   -- 1-16 the knobs, 17-22 the X/Y slots
+local muted                              -- the volume to go back to
+local moves = {}                         -- an X/Y slot below the full amount: where it started
+
+local function own_file()
+  return _path.data .. "electractrl/" .. own.script .. ".txt"
+end
+
+local function own_load()
+  local name = norns.state.shortname
+  if not name or name == "" then name = nil end
+  if name == own.script then return end
+  own.script, own.ids, moves = name, {}, {}
+  for i = 1, 6 do amount[i] = 100 end
+  local f = name and io.open(own_file())
+  if not f then return end
+  for line in f:lines() do
+    local n, id, percent = line:match("^(%d+)\t([^\t]*)\t(%d+)$")
+    n = tonumber(n)
+    if n and n >= 1 and n <= 22 then
+      own.ids[n] = id
+      if n > 16 then amount[n - 16] = tonumber(percent) end
+    end
+  end
+  f:close()
+end
+
+local function own_save()
+  if not own.script then return end
+  util.make_dir(_path.data .. "electractrl")
+  local f = io.open(own_file(), "w")
+  if not f then return end
+  for n = 1, 22 do
+    if own.ids[n] then f:write(n, "\t", own.ids[n], "\t", n > 16 and amount[n - 16] or 100, "\n") end
+  end
+  f:close()
+end
+
+-- the names and places of what has been picked, where send_knobs looks for them
+local function own_list()
+  own_load()
+  knob_param = {}
+  for n = 1, 22 do
+    local i = own.ids[n] and params.lookup[own.ids[n]]
+    text[n] = i and tostring(params.params[i].name) or ""
+    if i and n <= 16 then knob_param[n] = i end
+  end
+end
+
+-- where a parameter is, 0-1
+local function place(i)
+  local t = params:t(i)
+  if t == params.tCONTROL or t == params.tTAPER then return params:get_raw(i) end
+  local r = params:get_range(i)
+  return (params:get(i) - r[1]) / (r[2] - r[1])
+end
+
+local function put(i, v)
+  v = util.clamp(v, 0, 1)
+  local t = params:t(i)
+  if t == params.tCONTROL or t == params.tTAPER then params:set_raw(i, v)
+  else
+    local r = params:get_range(i)
+    params:set(i, math.floor(r[1] + v * (r[2] - r[1]) + 0.5))
+  end
+end
+
+-- the X/Y pad moved, as in Noodles: slots 1-3 follow X and 4-6 follow Y. below the full
+-- amount a slot moves around where its parameter was before the pad took hold
+local function own_xy(axis, v)
+  own_load()
+  for slot = axis * 3 - 2, axis * 3 do
+    local i = own.ids[16 + slot] and params.lookup[own.ids[16 + slot]]
+    if i then
+      local d, to = (amount[slot] or 100) / 100, v
+      if d < 1 then
+        local m = moves[slot]
+        if not m or m.i ~= i or m.d ~= d or math.abs(place(i) - m.left) > 0.002 then
+          m = { i = i, d = d, from = place(i) }
+          moves[slot] = m
+        end
+        to = m.from + (v - m.from) * d
+      end
+      put(i, to)
+      if d < 1 then moves[slot].left = place(i) end
+    end
+  end
+end
+
+local function own_volume(steps)
+  if muted then params:set_raw("output_level", muted); muted = nil end
+  params:delta("output_level", steps)
+end
+
+local function own_mute()
+  if muted then
+    params:set_raw("output_level", muted)
+    muted = nil
+  else
+    muted = params:get_raw("output_level")
+    params:set_raw("output_level", 0)
+  end
+end
+
+local function own_lit(out)
+  if not params.lookup["output_level"] then return end
+  lit[53] = math.floor((muted or params:get_raw("output_level")) * 127 + 0.5)
+  lit[54] = muted and 1 or 0
+  send_lit(out)
+end
+
 local function turn_knob(k, steps)
   pad_at = util.time()
   follow(k)
   knob[k] = math.floor(util.clamp(knob[k] + steps * 128, 0, 16383))
   moved[k] = util.time()
   if _norns.window_knob then _norns.window_knob(k, knob[k]) end
+  local i = standalone() and knob_param[k]
+  if i and params.params[i] then put(i, knob[k] / 16383) end
   -- and Noodles', the plugin's and Rack's knobs go along
   if _norns.window_remote then _norns.window_remote(18, k, knob[k]) end
 end
@@ -295,6 +434,7 @@ local function move_xy(axis, v)
   pad_at = util.time()
   at[axis] = util.clamp(v, 0, 1)
   if _norns.window_remote then _norns.window_remote(18, 16 + axis, math.floor(at[axis] * 16383 + 0.5)) end
+  if standalone() then own_xy(axis, at[axis]) end
   if _norns.xy then
     if axis == 1 then _norns.xy(at[1], nil) else _norns.xy(nil, at[2]) end
   end
@@ -350,7 +490,9 @@ local function watch()
   watcher = metro.init(function()
     local out = output()
     if not out then return end
-    if ticks % 5 == 0 then read_list() end
+    if ticks % 5 == 0 then
+      if standalone() then own_list() else read_list() end
+    end
     ticks = ticks + 1
     if fresh then -- clear what the Electra kept from last time
       fresh = false
@@ -358,6 +500,7 @@ local function watch()
     end
     send_knobs(out)
     send_dots(out)
+    if standalone() then own_lit(out) end
   end, 0.1)
   if watcher then watcher:start() end
 end
@@ -515,7 +658,7 @@ local function wire()
     local d = midi.devices[id]
     -- the knobs of Noodles' window, the DAW plugin and the Rack module all arrive on
     -- "virtual": CC 1-16, with the fine part as CC 33-48
-    if d and d.name == "virtual" and data[1] and data[1] & 0xF0 == 0xB0 then
+    if not standalone() and d and d.name == "virtual" and data[1] and data[1] & 0xF0 == 0xB0 then
       local cc, v = data[2], data[3]
       local k = cc > 32 and cc - 32 or cc
       if moved[k] and util.time() - moved[k] < 0.4 then -- the Electra has it just now
@@ -525,7 +668,7 @@ local function wire()
         knob[cc - 32] = (coarse[cc - 32] or knob[cc - 32] >> 7) << 7 | v
       end
     end
-    if d and d.name:find("^Electra Controller") then
+    if d and is_electra(d.name) then
       local status = data[1]
       if (status == 0x9F or status == 0x8F) and data[2] < PADS then
         local i = data[2]
@@ -551,9 +694,11 @@ local function wire()
         elseif cc == 61 then
           if window then window(3, v, 0) end
         elseif cc == 62 then
-          if _norns.output_step then _norns.output_step(v - 64) end
+          if _norns.output_step then _norns.output_step(v - 64)
+          elseif standalone() then own_volume(v - 64) end
         elseif cc == 63 then
-          if _norns.output_mute then _norns.output_mute() end
+          if _norns.output_mute then _norns.output_mute()
+          elseif standalone() and v > 0 then own_mute() end
         end
         return
       end
@@ -570,10 +715,11 @@ local function wire()
         if cc >= 1 and cc <= 16 then turn_knob(cc, v - 64)
         elseif cc == 17 or cc == 18 then move_xy(cc - 16, at[cc - 16] + (v - 64) / 127)
         elseif cc == 20 or cc == 21 then move_xy(cc - 19, v / 127)
-        elseif cc >= 31 and cc <= 36 and _norns.xy_amount then
+        elseif cc >= 31 and cc <= 36 then
           local slot, percent = cc - 30, util.clamp(v, 0, 100)
           amount[slot], told_amount[slot] = percent, percent
-          _norns.xy_amount(slot, percent)
+          if _norns.xy_amount then _norns.xy_amount(slot, percent)
+          else moves = {}; own_save() end
           if _norns.window_remote then _norns.window_remote(18, 18 + slot, percent) end
         end
         return
@@ -626,15 +772,120 @@ local function wire()
   end
 end
 
-mod.hook.register("system_post_startup", "electragrid", wire)
+-- SYSTEM > MODS > electractrl on a norns by itself: E2 picks a knob or an X/Y slot, E3
+-- gives it a parameter of the loaded script, K2 goes back
+local menu, row, choices = {}, 0, {}
 
-mod.hook.register("script_pre_init", "electragrid", function()
+local function row_name(n)
+  if n <= 16 then return "knob " .. n end
+  return (n <= 19 and "X " .. n - 16) or "Y " .. n - 19
+end
+
+-- the script's own parameters: the ones after norns', which end with the CLOCK group
+local function read_choices()
+  choices = {}
+  local base = 0
+  for i, p in ipairs(params.params) do
+    if base == 0 and p.t == params.tGROUP and p.name == "CLOCK" then base = i + p.n end
+    local t = p.t
+    if i > base and base > 0 and params:visible(i) and (t == params.tNUMBER or t == params.tOPTION
+        or t == params.tCONTROL or t == params.tTAPER or t == params.tBINARY) then
+      choices[#choices + 1] = params:get_id(i)
+    end
+  end
+end
+
+function menu.init() own_load(); read_choices() end
+function menu.deinit() end
+
+function menu.key(n, z)
+  if n == 2 and z == 1 then mod.menu.exit() end
+end
+
+-- "USB" and then every port there is
+local function ports()
+  local names, list = {}, {}
+  -- "virtual" too: a norns shield's 5-pin MIDI sockets arrive there
+  for _, d in pairs(midi.devices) do names[#names + 1] = d.name end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    if name ~= list[#list] then list[#list + 1] = name end
+  end
+  return list
+end
+
+local function choose(d)
+  local list, at_port = ports(), 0
+  for k, name in ipairs(list) do
+    if name == chosen then at_port = k end
+  end
+  local name = list[util.clamp(at_port + d, 0, #list)]
+  if name == chosen then return end
+  chosen = name
+  util.make_dir(_path.data .. "electractrl")
+  local f = io.open(device_file, "w")
+  if f then f:write(chosen or "", "\n"); f:close() end
+  forget()
+  announce()
+  flush()
+end
+
+function menu.enc(n, d)
+  if n == 2 then row = util.clamp(row + d, 0, 22)
+  elseif n == 3 and standalone() and row == 0 then choose(d)
+  elseif n == 3 and standalone() and own.script then
+    local at_choice = 0
+    for k, id in ipairs(choices) do
+      if id == own.ids[row] then at_choice = k end
+    end
+    own.ids[row] = choices[util.clamp(at_choice + d, 0, #choices)]
+    moves = {}
+    own_save()
+  end
+  mod.menu.redraw()
+end
+
+function menu.redraw()
+  screen.clear()
+  screen.level(4)
+  screen.move(0, 8)
+  screen.text("ELECTRACTRL")
+  if not standalone() then
+    screen.level(15)
+    screen.move(0, 32)
+    screen.text("set the knobs in Noodles")
+  else
+    local first = util.clamp(row - 2, 0, 18)
+    for k = 0, 4 do
+      local n, y = first + k, 20 + k * 10
+      screen.level(n == row and 15 or 4)
+      screen.move(0, y)
+      if n == 0 then
+        screen.text("Electra on")
+        screen.move(127, y)
+        screen.text_right(chosen == "virtual" and "DIN (virtual)" or chosen and chosen:sub(1, 16) or "USB")
+      else
+        local i = own.ids[n] and params.lookup[own.ids[n]]
+        screen.text(row_name(n))
+        screen.move(127, y)
+        screen.text_right(i and tostring(params.params[i].name):sub(1, 18) or (own.script and "-" or "no script"))
+      end
+    end
+  end
+  screen.update()
+end
+
+mod.menu.register(mod.this_name, menu)
+
+mod.hook.register("system_post_startup", "electractrl", wire)
+
+mod.hook.register("script_pre_init", "electractrl", function()
   quiet = false
   announce()
   watch()
 end)
 
-mod.hook.register("script_post_cleanup", "electragrid", function()
+mod.hook.register("script_post_cleanup", "electractrl", function()
   electragrid_names, electraarc_names = nil, nil
   quiet = true
   clear()

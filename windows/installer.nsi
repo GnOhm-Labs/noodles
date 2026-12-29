@@ -69,8 +69,10 @@ Section "VCV Rack 2 module" SecVcv
 SectionEnd
 
 Section "Electra One (mod and preset)" SecElectra
-  SetOutPath "$INSTDIR\norns-home\dust\code\electragrid"
-  File /r "${PKG}\noodles\windows\electra\electragrid\*.*"
+  ; the mod was called electragrid up to 0.1.5: two copies would both answer the Electra
+  RMDir /r "$INSTDIR\norns-home\dust\code\electragrid"
+  SetOutPath "$INSTDIR\norns-home\dust\code\electractrl"
+  File /r "${PKG}\noodles\windows\electra\electractrl\*.*"
   SetOutPath "$INSTDIR\electra"
   Delete "$INSTDIR\electra\noodles-grid.*"
   File "${PKG}\noodles\windows\electra\noodles.epr"

@@ -94,6 +94,10 @@ These are third-party downloads that live beside the repository:
 - The dots on the arc knobs no longer jump while you turn them, or wander on a ring whose lights move by themselves.
   They follow the lights while the X/Y pad or a CC knob moves.
 
+## Next
+- The Electra One mod is now `electractrl` (was `electragrid`; turn it on again in SYSTEM > MODS). It also
+  works on a norns without Noodles, over USB or 5-pin MIDI.
+
 ## 0.1.5
 - SETUP > Report a problem: one zip on the desktop (your words, the running script's settings, the logs and
   the versions) and the report form on GitHub, filled in. Nothing is sent by itself.

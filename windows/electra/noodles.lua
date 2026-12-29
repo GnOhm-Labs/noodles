@@ -1,5 +1,5 @@
 -- Noodles: the Electra One as the Noodles buttons, keys and knobs on page 1, a
--- 16 x 8 grid on page 2 and a four ring arc on page 3, for Noodles (with the electragrid mod).
+-- 16 x 8 grid on page 2 and a four ring arc on page 3, for Noodles (with the electractrl mod).
 --
 -- grid: a pad sends a note on channel 16, note = row * 16 + column; notes coming
 -- in on channel 16 light the pads (velocity = level * 8)
