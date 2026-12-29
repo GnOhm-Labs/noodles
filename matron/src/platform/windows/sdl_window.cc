@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include <winhttp.h>
 #include <vector>
 #include <shellapi.h>
 
@@ -74,6 +75,7 @@ static double knob_at;
 static int knob_y;
 static uint64_t names_at = ~0ull;
 static Uint32 names_event;
+static Uint32 update_event;
 
 // the strip's place: under the controls, centred with them
 static double strip_scale(int w, int h, double *ox) {
@@ -1262,6 +1264,47 @@ static void take_drop(const char *path) {
     redraw();
 }
 
+// Once at start, ask GitHub for the newest public release of Noodles. Only that question is
+// sent. No answer (offline, rate limit) says nothing.
+static DWORD WINAPI look_for_update(void *) {
+    std::string body;
+    HINTERNET net = WinHttpOpen(L"Noodles", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
+    HINTERNET host = net ? WinHttpConnect(net, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
+    HINTERNET req = host ? WinHttpOpenRequest(host, L"GET", L"/repos/GnOhm-Labs/noodles/releases/latest", NULL,
+                                              NULL, NULL, WINHTTP_FLAG_SECURE)
+                         : NULL;
+    if (req && WinHttpSendRequest(req, NULL, 0, NULL, 0, 0, 0) && WinHttpReceiveResponse(req, NULL)) {
+        char part[4096];
+        DWORD got = 0;
+        while (body.size() < 200000 && WinHttpReadData(req, part, sizeof(part), &got) && got) body.append(part, got);
+    }
+    if (req) WinHttpCloseHandle(req);
+    if (host) WinHttpCloseHandle(host);
+    if (net) WinHttpCloseHandle(net);
+    size_t at = body.find("\"tag_name\"");
+    if (at == std::string::npos) return 0;
+    at = body.find("\"v", at + 10);
+    int a, b, c, x, y, z;
+    if (at == std::string::npos || sscanf(body.c_str() + at + 2, "%d.%d.%d", &a, &b, &c) != 3 ||
+        sscanf(NOODLES_VERSION, "%d.%d.%d", &x, &y, &z) != 3)
+        return 0;
+    if (a < x || (a == x && (b < y || (b == y && c <= z)))) return 0;
+    SDL_Event ev;
+    SDL_zero(ev);
+    ev.type = update_event;
+    ev.user.code = a * 1000000 + b * 1000 + c;
+    SDL_PushEvent(&ev);
+    return 0;
+}
+
+static void show_update(int v) {
+    static char note[64];
+    snprintf(note, sizeof(note), "Update available: %d.%d.%d", v / 1000000, v / 1000 % 1000, v % 1000);
+    skin.toast = note;
+    SDL_AddTimer(10000, note_over, (void *)(intptr_t)++note_count);
+    redraw();
+}
+
 // kinds above this are the plugin's clicks (SN_*), brought to the window thread
 static const int REMOTE = 100;
 
@@ -1412,9 +1455,11 @@ void sdl_bridge_init(void) {
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "window: SDL_Init failed: %s\n", SDL_GetError());
-    create_event = SDL_RegisterEvents(7);
+    create_event = SDL_RegisterEvents(8);
     note_event = create_event + 5;
     names_event = create_event + 6;
+    update_event = create_event + 7;
+    CloseHandle(CreateThread(NULL, 0, look_for_update, NULL, 0, NULL));
     grid_setting(".knobs", &knobs_open, false);
     SDL_InitSubSystem(SDL_INIT_TIMER);
     SDL_AddTimer(300, look_for_names, NULL);
@@ -1464,6 +1509,8 @@ void sdl_bridge_run(void) {
                 skin.toast = NULL;
                 redraw();
             }
+        } else if (ev.type == update_event) {
+            show_update(ev.user.code);
         } else if (ev.type == hw_event) {
             if (ev.user.code >= 0) {
                 show_hw(ev.user.code, ev.user.data1 != NULL);
