@@ -15,6 +15,7 @@ bool vpanes_handle(const SDL_Event &ev);
 // the parameter list may have changed: the X/Y pad reads its names again
 void vpanes_names(void);
 bool vpanes_xy_open(void);
+bool vpanes_seq_open(void);
 // the X/Y pad's dot, moved by a mod's controller (axis 0 X, 1 Y; 0-1): shown, not sent
 void vpanes_xy_follow(int axis, double v);
 void vpanes_xy_amount(int slot, int percent); // and a slot's amount (slot 0-5)

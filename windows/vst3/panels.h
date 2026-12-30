@@ -14,13 +14,14 @@
 
 #include "knob_params.h"
 #include "remote_protocol.h"
+#include "seq_view.h"
 #include "skin_theme.h"
 #include "varc_skin.h"
 #include "vgrid_skin.h"
 
 class Panels {
   public:
-    enum { NONE, GRID, ARC, XY };
+    enum { NONE, GRID, ARC, XY, SEQ };
     int which = NONE;
 
     std::function<void(int kind, int n, int value)> send;
@@ -40,7 +41,17 @@ class Panels {
             asked_ = GetTickCount(); // again, in case Noodles has started since
             send(which == GRID ? SN_GRID_PLUG : SN_ARC_PLUG, 1, 1);
         }
+        if (which == SEQ && GetTickCount() - asked_ > 1000) {
+            asked_ = GetTickCount();
+            send(SN_SEQ, SN_SEQ_HERE, 1);
+        }
+        if (which == SEQ && GetTickCount() - movedAt_ > 100) { // not an answer older than the mouse
+            with<sn_seq>(SN_SEQ_NAME, [&](const sn_seq *now) {
+                if (sn_seq_sane(*now, SN_SEQ_DIVS, SN_SEQ_OUTS) && memcmp(&seq_, now, sizeof(seq_))) seq_ = *now, dirty_ = true;
+            });
+        }
         const uint32_t now = frame();
+        if (look_ != skin_look()) look_ = skin_look(), dirty_ = true;
         return dirty_ || now != drawn_;
     }
 
@@ -49,6 +60,7 @@ class Panels {
         which = panel;
         asked_ = 0;
         follow_ = sn_follower();
+        if (panel == SEQ) sn_seq_init(seq_);
         dirty_ = true;
     }
 
@@ -64,7 +76,11 @@ class Panels {
         w_ = w, h_ = h;
         dirty_ = false;
         drawn_ = frame();
-        flat_rgb(cr, FLAT_BG, 1);
+        if (which == SEQ) {
+            sn_seq_draw(cr, w, h, seq_);
+            return;
+        }
+        flat_rgb(cr, skin_look() == SKIN_STYLE_DEVICE ? 0xcdd0d4 : FLAT_BG, 1);
         cairo_paint(cr);
         if (which == GRID) paintGrid(cr);
         else if (which == ARC) paintArc(cr);
@@ -74,7 +90,12 @@ class Panels {
     // a press. menu: set to the X/Y slot (0-5) whose parameter is to be picked
     void down(float x, float y, bool right, bool twice, int *menu) {
         *menu = -1;
-        if (which == GRID) {
+        if (which == SEQ) {
+            int value = 0;
+            seqMouse_.range = seq_.range;
+            const int op = right ? 0 : seqMouse_.down(w_, h_, x, y, value);
+            if (op) seqDo(op, value);
+        } else if (which == GRID) {
             if (!right) {
                 const int size = vgrid_skin_hit_size(&grid_, x, y);
                 if (size) {
@@ -129,7 +150,12 @@ class Panels {
     }
 
     void move(float x, float y, bool shift) {
-        if (which == GRID && mouseC_ >= 0) {
+        if (which == SEQ) {
+            int value = 0;
+            seqMouse_.range = seq_.range;
+            const int op = seqMouse_.move(w_, h_, x, y, value);
+            if (op) seqDo(op, value);
+        } else if (which == GRID && mouseC_ >= 0) {
             int c, r;
             if (vgrid_skin_hit(&grid_, x, y, &c, &r) && (c != mouseC_ || r != mouseR_)) {
                 lift();
@@ -168,10 +194,11 @@ class Panels {
         return true;
     }
 
-    bool holding() const { return mouseC_ >= 0 || turn_ >= 0 || push_ >= 0 || moving_ || depth_ >= 0; }
+    bool holding() const { return seqMouse_.drag >= 0 || mouseC_ >= 0 || turn_ >= 0 || push_ >= 0 || moving_ || depth_ >= 0; }
 
     // the mouse button came up. latched grid keys stay
     void up() {
+        seqMouse_.up();
         if (mouseC_ >= 0) lift(), dirty_ = true;
         if (push_ >= 0) send(SN_ARC_KEY, push_, 0), push_ = -1, dirty_ = true;
         turn_ = -1;
@@ -191,6 +218,21 @@ class Panels {
     }
 
   private:
+    sn_seq seq_ = {};
+    sn_seq_mouse seqMouse_;
+    DWORD movedAt_ = 0;
+    int look_ = -1; // the look last drawn
+
+    // shown here at once, and told to Noodles when it changes something
+    void seqDo(int op, int value) {
+        const sn_seq was = seq_;
+        sn_seq_apply(seq_, op, value, SN_SEQ_DIVS, SN_SEQ_OUTS);
+        if (op != SN_SEQ_RESET && !memcmp(&was, &seq_, sizeof(seq_))) return;
+        movedAt_ = GetTickCount();
+        dirty_ = true;
+        send(SN_SEQ, op, value);
+    }
+
     // Noodles' shared memory: opened for each look, as the screen is
     template <class T, class F> static void with(const char *name, F use) {
         HANDLE map = OpenFileMappingA(FILE_MAP_READ, FALSE, name);
@@ -251,7 +293,7 @@ class Panels {
         cairo_fill(cr);
         cairo_select_font_face(cr, "Helvetica Neue", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         for (int axis = 0; axis < 2; axis++) {
-            flat_rgb(cr, FLAT_SOFT, 1);
+            flat_rgb(cr, skin_look() == SKIN_STYLE_DEVICE ? 0x3f4247 : FLAT_SOFT, 1); // on the panel itself
             text(cr, slotX(axis), slotY(0) - 12 * s, slotW_, axis ? "Y" : "X", 13 * s);
             for (int n = 0; n < 3; n++) {
                 const std::string &name = slot_[axis * 3 + n];

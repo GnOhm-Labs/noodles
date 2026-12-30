@@ -5,13 +5,19 @@
 #include "skin_theme.h"
 
 static int style = SKIN_STYLE_DEVICE;
+static int look = SKIN_STYLE_DEVICE;
+
+int skin_look(void) {
+    return look;
+}
 
 int skin_style(void) {
     return style;
 }
 
 void skin_set_style(int s) {
-    style = s == SKIN_STYLE_FLAT ? SKIN_STYLE_FLAT : SKIN_STYLE_DEVICE;
+    look = s == SKIN_STYLE_FLAT || s == SKIN_STYLE_KNOBS ? s : SKIN_STYLE_DEVICE;
+    style = look == SKIN_STYLE_DEVICE ? SKIN_STYLE_DEVICE : SKIN_STYLE_FLAT;
 }
 
 static double ch(unsigned rgb, int shift) {

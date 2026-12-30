@@ -30,13 +30,13 @@ static const double bezel_pad = 14;
 // HARD and SETUP end the top row, SETUP over the OUT fader. the plugin has no SETUP: HARD
 // ends its row
 #if defined(SKIN_PLUGIN_XY)
-static const double hard_x = 878;
+static const double hard_x = 884;
 #elif defined(SKIN_NO_SETUP)
 static const double hard_x = 872;
 #else
-static const double hard_x = 828;
+static const double hard_x = 834;
 #endif
-static const double setup_x = 888;
+static const double setup_x = 890;
 // Noodles' own button: the plugin's window is built without it
 #if defined(_WIN32) && !defined(SKIN_NO_SETUP)
 #define SETUP 1
@@ -113,15 +113,15 @@ typedef struct {
 } button_t;
 static const button_t buttons[] = {
 #if SETUP
-    {76, "MIX"}, {136, "TAPE"}, {196, "HOME"}, {256, "PARAMS"}, // SKIN_PAGE1..4
-    {332, "MIC"}, {392, "GRID"}, {452, "ARC"}, {572, "KEYS"}, {632, "CROW"}, // SKIN_MIC..CROW (XY after ARC)
-    {708, "MAIDEN"}, {768, "MANUAL"}, // SKIN_MAIDEN, MANUAL
+    {76, "MIX"}, {132, "TAPE"}, {188, "HOME"}, {244, "PARAMS"}, // SKIN_PAGE1..4
+    {315, "MIC"}, {371, "GRID"}, {427, "ARC"}, {595, "KEYS"}, {651, "CROW"}, // SKIN_MIC..CROW (XY, SEQ after ARC)
+    {722, "MAIDEN"}, {778, "MANUAL"}, // SKIN_MAIDEN, MANUAL
 #elif defined(SKIN_PLUGIN_XY)
-    // the DAW plugin's window with its XY panel: 4, 5 and 3 with HARD, 64 wide, 22 between
-    // the groups
-    {76, "MIX"}, {146, "TAPE"}, {216, "HOME"}, {286, "PARAMS"}, // SKIN_PAGE1..4
-    {-1000, "MIC"}, {372, "GRID"}, {442, "ARC"}, {582, "KEYS"}, {652, "CROW"}, // XY after ARC
-    {738, "MAIDEN"}, {808, "MANUAL"}, // SKIN_MAIDEN, MANUAL
+    // the DAW plugin's window with its XY and SEQ panels: 4, 6 and 3 with HARD, 58 wide, 26
+    // between the groups
+    {76, "MIX"}, {140, "TAPE"}, {204, "HOME"}, {268, "PARAMS"}, // SKIN_PAGE1..4
+    {-1000, "MIC"}, {352, "GRID"}, {416, "ARC"}, {608, "KEYS"}, {672, "CROW"}, // XY, SEQ after ARC
+    {756, "MAIDEN"}, {820, "MANUAL"}, // SKIN_MAIDEN, MANUAL
 #elif defined(SKIN_NO_SETUP)
     // the DAW plugin: 4, 3 and 4 with HARD, 70 wide, 24 between the groups. the track feeds
     // norns, so no MIC (put where it is neither seen nor hit)
@@ -140,12 +140,12 @@ static const button_t buttons[] = {
 #endif
 };
 #define NBUTTONS ((int)(sizeof buttons / sizeof buttons[0]))
-static const double button_y = 70, button_w = SETUP ? 54 : HAS_XY ? 64 : CAPS ? 70 : 63, button_h = 40;
+static const double button_y = 70, button_w = SETUP ? 51 : HAS_XY ? 58 : CAPS ? 70 : 63, button_h = 40;
 
 // the classic look has no XY button: KEYS and CROW close up
 static double button_x(int i) {
     const int id = SKIN_PAGE1 + i;
-    if (HAS_XY && !FLAT && (id == SKIN_KEYS || id == SKIN_CROW)) return buttons[i].x - (SETUP ? 60 : 70);
+    if (HAS_XY && !FLAT && (id == SKIN_KEYS || id == SKIN_CROW)) return buttons[i].x - (SETUP ? 112 : 128);
     return buttons[i].x;
 }
 
@@ -161,12 +161,17 @@ static double button_x(int i) {
 
 static int compact = 0;
 
+// XY and SEQ, between ARC and KEYS
 #ifdef SKIN_PLUGIN_XY
-static const double xy_x = 512; // between ARC and KEYS
+static const double xy_x = 480, seq_x = 544;
 #else
-static const double xy_x = 512; // between ARC and KEYS
+static const double xy_x = 483, seq_x = 539;
 #endif
-static int xy_lit = 0;
+static int xy_lit = 0, seq_lit = 0;
+
+void skin_set_seq(int open) {
+    seq_lit = open != 0;
+}
 
 void skin_set_xy(int open) {
     xy_lit = open != 0;
@@ -269,6 +274,9 @@ int skin_hit(const skin_geom_t *g, double x, double y) {
 #if defined(SKIN_PLUGIN_XY) || SETUP
     if (p.x >= xy_x - 3 && p.x <= xy_x + button_w + 3 && p.y >= button_y - 3 && p.y <= button_y + button_h + 3) {
         return SKIN_XY;
+    }
+    if (p.x >= seq_x - 3 && p.x <= seq_x + button_w + 3 && p.y >= button_y - 3 && p.y <= button_y + button_h + 3) {
+        return SKIN_SEQ;
     }
 #endif
 #if SETUP
@@ -541,10 +549,66 @@ static void keycap(cairo_t *cr, double x, double y, double w, double h, double r
     cairo_stroke(cr);
 }
 
-// a large knob: ridged side, a top face, a pointer that walks round with the turns
-static void big_knob(cairo_t *cr, pt_t c, double a, double m, int live, int hover) {
+// the sequencer's knob (after Rack's black one, 28.34 wide). turn: how far its reflections
+// have gone round. line: the angle of its pointer, or NULL for an encoder
+static void seq_knob(cairo_t *cr, pt_t c, double r, int hover, double turn, const double *line, int live) {
+    const double R = 14.17;
+    circle(cr, c.x, c.y + 4, r + 2);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
+    cairo_fill(cr);
+    cairo_save(cr);
+    cairo_translate(cr, c.x, c.y);
+    cairo_scale(cr, r / R, r / R);
+    cairo_pattern_t *p = cairo_pattern_create_linear(0, -R, 0, R);
+    cairo_pattern_add_color_stop_rgb(p, 0, 0.69, 0.67, 0.68);
+    cairo_pattern_add_color_stop_rgb(p, 1, 0, 0, 0);
+    circle(cr, 0, 0, R);
+    cairo_set_source(cr, p);
+    cairo_fill(cr);
+    cairo_pattern_destroy(p);
+    const struct {
+        double at, radius, grey, alpha;
+    } shine[] = {{240, R, 1, 1}, {60, R, 1, 0.25}};
+    const struct {
+        double at, grey, alpha;
+    } face[] = {{0, 0, 0.5}, {180, 0, 0.5}, {60, 1, 0.1}, {240, 1, 0.1}};
+#define WEDGE(at, half, rad, grey, alpha)                                                                        \
+    do {                                                                                                         \
+        cairo_new_path(cr);                                                                                      \
+        cairo_move_to(cr, 0, 0);                                                                                 \
+        cairo_arc(cr, 0, 0, rad, ((at) - (half)) * M_PI / 180 + turn, ((at) + (half)) * M_PI / 180 + turn);       \
+        cairo_close_path(cr);                                                                                    \
+        cairo_set_source_rgba(cr, grey, grey, grey, alpha);                                                      \
+        cairo_fill(cr);                                                                                          \
+    } while (0)
+    for (int i = 0; i < 2; i++) WEDGE(shine[i].at, 15, shine[i].radius, shine[i].grey, shine[i].alpha);
+    circle(cr, 0, 0, 11.27);
+    cairo_set_source_rgb(cr, hover ? 0.18 : 0.13, hover ? 0.175 : 0.125, hover ? 0.18 : 0.13);
+    cairo_fill(cr);
+    for (int i = 0; i < 4; i++) WEDGE(face[i].at, i < 2 ? 30 : 15, 11.27, face[i].grey, face[i].alpha);
+#undef WEDGE
+    circle(cr, 0, 0, 12.5);
+    cairo_set_line_width(cr, 0.9);
+    cairo_set_source_rgba(cr, 0.12, 0.114, 0.118, 0.82);
+    cairo_stroke(cr);
+    if (line) {
+        cairo_rotate(cr, *line + M_PI / 2);
+        cairo_rectangle(cr, -0.89, -11.24, 1.77, 8);
+        cairo_set_source_rgba(cr, 0.93, 0.93, 0.93, live ? 1 : 0.35);
+        cairo_fill(cr);
+    }
+    cairo_restore(cr);
+}
+
+// a large knob: ridged side, a top face. a: how far the ridges have gone round. VOLUME also
+// has a pointer, at angle m; the encoders, being endless, have none
+static void big_knob(cairo_t *cr, pt_t c, double a, double m, int pointer, int live, int hover) {
     const double r = big_knob_r, top = r - 9;
     const int ridges = 48;
+    if (skin_look() == SKIN_STYLE_KNOBS) { // only VOLUME comes here then
+        seq_knob(cr, c, r, hover, 0, &m, live);
+        return;
+    }
     circle(cr, c.x, c.y + 4, r + 2);
     cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
     cairo_fill(cr);
@@ -573,6 +637,7 @@ static void big_knob(cairo_t *cr, pt_t c, double a, double m, int live, int hove
     cairo_set_line_width(cr, 1);
     cairo_set_source_rgba(cr, 1, 1, 1, 0.1);
     cairo_stroke(cr);
+    if (!pointer) return;
     cairo_set_line_width(cr, 3.5);
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     cairo_move_to(cr, c.x + cos(m) * (top * 0.45), c.y + sin(m) * (top * 0.45));
@@ -606,8 +671,12 @@ static void flat_key(cairo_t *cr, pt_t c, const char *name, int down, int hover)
 
 // an endless knob: a dot walks round it with the turns
 static void flat_knob(cairo_t *cr, pt_t c, int ticks, int hover) {
+    if (CAPS && skin_look() == SKIN_STYLE_KNOBS) {
+        seq_knob(cr, c, big_knob_r, hover, ticks * FLAT_DOT_STEP, NULL, 1); // no pointer: the light turns
+        return;
+    }
     if (CAPS) {
-        big_knob(cr, c, ticks * (2 * M_PI / 48 / 3), -M_PI / 2 + ticks * FLAT_DOT_STEP, 1, hover);
+        big_knob(cr, c, ticks * (2 * M_PI / 48 / 3), 0, 0, 1, hover);
         return;
     }
     circle(cr, c.x, c.y, 31);
@@ -988,7 +1057,7 @@ static void draw_fader(cairo_t *cr, const skin_state_t *st) {
     if (skin_out_knob()) {
         // three quarters of a turn, from seven o'clock round to five
         double turn = v * 1.5 * M_PI;
-        big_knob(cr, out_at(), turn, 0.75 * M_PI + turn, !st->out_muted, st->hover == SKIN_FADER);
+        big_knob(cr, out_at(), turn, 0.75 * M_PI + turn, 1, !st->out_muted, st->hover == SKIN_FADER);
         flat_mute(cr, st);
         return;
     }
@@ -1152,6 +1221,19 @@ void skin_draw_controls(cairo_t *cr, const skin_geom_t *g, const skin_state_t *s
         if (xy_lit) flat_rgb(cr, FLAT_BG, 1);
         else flat_rgb(cr, FLAT_SOFT, 1);
         cairo_show_text(cr, "XY");
+    }
+    if (HAS_XY && CAPS && FLAT) {
+        int seq_down = st->button_down == SKIN_SEQ;
+        keycap(cr, seq_x, button_y, button_w, button_h, 7, seq_down, st->hover == SKIN_SEQ, seq_lit);
+        cairo_select_font_face(cr, "Helvetica Neue", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_font_size(cr, 12);
+        cairo_text_extents_t se;
+        cairo_text_extents(cr, "SEQ", &se);
+        cairo_move_to(cr, seq_x + (button_w - se.width) / 2 - se.x_bearing,
+                      button_y + button_h / 2 - (seq_down ? -0.5 : 2.5) - se.height / 2 - se.y_bearing);
+        if (seq_lit) flat_rgb(cr, FLAT_BG, 1);
+        else flat_rgb(cr, FLAT_SOFT, 1);
+        cairo_show_text(cr, "SEQ");
     }
     if (SETUP && CAPS && FLAT) {
         int down = st->button_down == SKIN_SETUP;

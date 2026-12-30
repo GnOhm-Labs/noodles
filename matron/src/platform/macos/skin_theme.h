@@ -18,10 +18,13 @@ extern "C" {
 enum {
     SKIN_STYLE_DEVICE = 0,
     SKIN_STYLE_FLAT = 1,
+    SKIN_STYLE_KNOBS = 2, // the black look with the sequencer's knobs: skin_style() is FLAT
 };
 
 extern int skin_style(void);
 extern void skin_set_style(int style);
+// the look as picked, any SKIN_STYLE_*: what is saved and passed on
+extern int skin_look(void);
 
 // the dark flat palette, 0xrrggbb
 #define FLAT_BG 0x0c0c0d      // around the box

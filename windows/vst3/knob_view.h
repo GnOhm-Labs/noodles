@@ -229,7 +229,7 @@ class KnobView : public Steinberg::CPluginView, public Steinberg::IPlugViewConte
 
     // the buttons follow the windows
     void lights() {
-        for (int i = 0; i < 3; i++) remote_.popped[i + 1] = popout_[i].isOpen();
+        for (int i = 0; i < 4; i++) remote_.popped[i + 1] = popout_[i].isOpen();
         remote_.redrawAll();
         if (window_) InvalidateRect(window_, NULL, FALSE);
     }
@@ -437,5 +437,5 @@ class KnobView : public Steinberg::CPluginView, public Steinberg::IPlugViewConte
     int dragging_ = -1;
     RemoteView remote_;
     sn_follower follower_;
-    Popout popout_[3]; // grid, arc, X/Y
+    Popout popout_[4]; // grid, arc, X/Y, SEQ
 };

@@ -50,6 +50,7 @@ enum {
     SKIN_SETUP = 20, // above it, Windows only: soundcard, buffer size, sample rate
     SKIN_HARD = 21,  // under SETUP, Windows only: the knobs and screen are the hardware norns'
     SKIN_XY = 22,    // after CROW, Noodles' window only: the X/Y pad
+    SKIN_SEQ = 23,   // after XY: the 8 step sequencer, where XY is
 };
 
 // the MIC button: what reaches norns' input. lit unless OFF
@@ -62,6 +63,7 @@ enum {
 
 // the XY button lit. not in skin_state_t: the plugin and the module read that struct
 void skin_set_xy(int open);
+void skin_set_seq(int open);
 
 typedef struct {
     int key_down[3];   // K1-K3 held

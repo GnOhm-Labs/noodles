@@ -787,6 +787,18 @@ _norns.xy_assign = function(slot, index)
 end
 
 -- how much the pad moves a slot's parameter, 0-100
+-- a step of the SEQ panel. out 0: the running script hears it as from the keyboard on MIDI
+-- port 1; 1-4: it is sent out of that port
+_norns.seq_note = function(out, note, velocity)
+  local status = velocity > 0 and 0x90 or 0x80
+  if out == 0 then
+    local p = midi.vports[1]
+    if p and p.event then p.event({status, note, velocity}) end
+  elseif midi.vports[out] then
+    midi.vports[out]:send({status, note, velocity})
+  end
+end
+
 _norns.xy_amount = function(slot, amount)
   xy_load()
   if not xy.file or not xy.ids[slot] then return end

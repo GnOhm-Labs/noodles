@@ -37,6 +37,12 @@
       "name": "Noodles XY",
       "description": "An X/Y pad for the parameters of Noodles scripts, with CV in and out",
       "tags": ["Controller"]
+    },
+    {
+      "slug": "NoodlesSeq",
+      "name": "Noodles SEQ",
+      "description": "An 8 step sequencer in semitones with scales, play modes and a clock divider",
+      "tags": ["Sequencer", "Quantizer"]
     }
   ]
 }

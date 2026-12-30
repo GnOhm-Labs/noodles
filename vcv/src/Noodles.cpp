@@ -1,6 +1,7 @@
 // Noodles in VCV Rack: audio in and out, notes both ways as V/Oct + gate + velocity, and
 // Rack's clock as norns' "host" clock source, four CV inputs as high resolution CC, and norns'
 // screen and controls on the panel. the norns itself runs beside Rack.
+#include <algorithm>
 #include <rack.hpp>
 
 #include <atomic>
@@ -10,6 +11,7 @@
 #include "grid.hpp"
 #include "arc.hpp"
 #include "xy.hpp"
+#include "seq.hpp"
 #include "link.h"
 #include "panel.hpp"
 
@@ -21,7 +23,7 @@ static const int BLOCK_MAX = 2048;
 
 // the modules that go beside Noodles
 static bool isAddon(const Model *m) {
-    return m == modelNoodlesCC || m == modelNoodlesGrid || m == modelNoodlesArc || m == modelNoodlesXY;
+    return m == modelNoodlesCC || m == modelNoodlesGrid || m == modelNoodlesArc || m == modelNoodlesXY || m == modelNoodlesSeq;
 }
 
 // along the add-ons touching a module, on one side: the first of that model
@@ -219,6 +221,8 @@ struct Noodles : Module {
         }
     }
 
+    static_assert(CLOCK == HOST_CLOCK && RESET == HOST_RESET, "the sequencer borrows these");
+
     void clockIn(const ProcessArgs &args) {
         if (resetTrigger.process(inputs[RESET].getVoltage(), 0.1f, 1.f)) {
             pulses = 0;
@@ -327,7 +331,7 @@ struct Labels : TransparentWidget {
     void draw(const DrawArgs &args) override {
         const NVGcolor soft = nvgRGB(0x9a, 0x9d, 0xa3), amber = nvgRGB(0xff, 0xb0, 0x4a);
         auto text = [&](float x, float y, float size, NVGcolor c, const char *s) {
-            NornsPanel::words(args.vg, mm2px(Vec(x, y)), size, c, s);
+            NornsPanel::words(args.vg, mm2px(Vec(x, y)), size, sn_ink(c), s);
         };
         text(76.2f, 4.6f, 16, nvgRGB(0xff, 0xff, 0xff), "Noodles");
         text(13.f, 4.6f, 10, soft, "LINK");
@@ -375,6 +379,12 @@ struct NoodlesWidget : ModuleWidget {
     NoodlesWidget(Noodles *module) {
         setModule(module);
         setPanel(createPanel(asset::plugin(pluginInstance, "res/Noodles.svg")));
+        SnPaper *paper = new SnPaper;
+        paper->box.size = box.size;
+        paper->sections.push_back(rack::math::Rect(rack::math::Vec(1.8f, 8.5f), rack::math::Vec(148.8f, 77.0f)));
+        paper->sections.push_back(rack::math::Rect(rack::math::Vec(1.8f, 87.0f), rack::math::Vec(148.8f, 19.3f)));
+        paper->sections.push_back(rack::math::Rect(rack::math::Vec(1.8f, 108.0f), rack::math::Vec(148.8f, 19.3f)));
+        addChild(paper);
         NornsPanel *panel = new NornsPanel;
         norns = panel;
         panel->inRack = module != NULL;
@@ -410,17 +420,17 @@ struct NoodlesWidget : ModuleWidget {
         ModuleWidget::step();
     }
 
-    // CC, GRID, ARC and XY: lit while their module is in the rack; a press adds or removes it
+    // CC, GRID, ARC, XY and SEQ: lit while their module is in the rack; a press adds or removes it
     void buttons() {
-        const Model *model[4] = {modelNoodlesCC, modelNoodlesGrid, modelNoodlesArc, modelNoodlesXY};
-        const int id[4] = {NornsPanel::CC_BUTTON, SKIN_GRID, SKIN_ARC, SKIN_XY};
+        const Model *model[5] = {modelNoodlesCC, modelNoodlesGrid, modelNoodlesArc, modelNoodlesXY, modelNoodlesSeq};
+        const int id[5] = {NornsPanel::CC_BUTTON, SKIN_GRID, SKIN_ARC, SKIN_XY, SKIN_SEQ};
         const int want = norns->want;
         norns->want = 0;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
             if (want == id[i]) toggle(const_cast<Model *>(model[i]));
-        for (int i = 0; i < 4; i++) norns->has[i] = false;
+        for (int i = 0; i < 5; i++) norns->has[i] = false;
         for (ModuleWidget *w : APP->scene->rack->getModules())
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
                 if (w->model == model[i]) norns->has[i] = true;
     }
 
@@ -439,12 +449,32 @@ struct NoodlesWidget : ModuleWidget {
         return NULL;
     }
 
-    // after the add-ons already to the right, so they come in the order they were asked for
+    // what is in the way of a module put at x moves right, only as far as it has to
+    static void makeRoom(float x, float y, float width) {
+        std::vector<ModuleWidget *> row;
+        for (ModuleWidget *w : APP->scene->rack->getModules())
+            if (std::fabs(w->box.pos.y - y) < 1 && w->box.pos.x + w->box.size.x > x + 1) row.push_back(w);
+        std::sort(row.begin(), row.end(), [](ModuleWidget *a, ModuleWidget *b) { return a->box.pos.x < b->box.pos.x; });
+        std::vector<std::pair<ModuleWidget *, float>> moves;
+        float end = x + width;
+        for (ModuleWidget *w : row) {
+            if (w->box.pos.x > end - 1) break;
+            moves.push_back({w, end});
+            end += w->box.size.x;
+        }
+        for (size_t i = moves.size(); i-- > 0;) // the last first, into free room
+            APP->scene->rack->requestModulePos(moves[i].first, Vec(moves[i].second, y));
+    }
+
+    // after the add-ons already to the right, so they come in the order they were asked for.
+    // SEQ always goes first, right beside this one: it takes its clock from here
     void addBeside(Model *model) {
         float x = box.pos.x + box.size.x;
-        while (ModuleWidget *next = addonAt(x, box.pos.y)) x += next->box.size.x;
+        if (model != modelNoodlesSeq)
+            while (ModuleWidget *next = addonAt(x, box.pos.y)) x += next->box.size.x;
         ModuleWidget *w = create(model);
         APP->scene->rack->updateModuleOldPositions();
+        if (model == modelNoodlesSeq) makeRoom(x, box.pos.y, w->box.size.x);
         APP->scene->rack->addModule(w);
         APP->scene->rack->setModulePosForce(w, Vec(x, box.pos.y)); // pushes others along
         history::ComplexAction *h = new history::ComplexAction;
@@ -484,6 +514,10 @@ struct NoodlesWidget : ModuleWidget {
         if (!m) return;
         menu->addChild(new MenuSeparator);
         menu->addChild(createIndexSubmenuItem(
+            "Look (all Noodles modules)", {"Black", "Black, new knobs", "Aluminium"},
+            [=]() { return sn_look() == SKIN_STYLE_FLAT ? 0 : sn_look() == SKIN_STYLE_KNOBS ? 1 : 2; },
+            [=](int i) { sn_look() = i == 0 ? SKIN_STYLE_FLAT : i == 1 ? SKIN_STYLE_KNOBS : SKIN_STYLE_DEVICE; }));
+        menu->addChild(createIndexSubmenuItem(
             "Clock pulses per beat", {"1", "2", "4", "24"},
             [=]() { return m->ppqn == 1 ? 0 : m->ppqn == 2 ? 1 : m->ppqn == 4 ? 2 : 3; },
             [=](int i) {
@@ -517,6 +551,7 @@ Model *modelNoodlesGrid = createModel<NoodlesGrid, NoodlesGridWidget>("NoodlesGr
 int noodlesGrids = 0;
 Model *modelNoodlesArc = createModel<NoodlesArc, NoodlesArcWidget>("NoodlesArc");
 Model *modelNoodlesXY = createModel<NoodlesXY, NoodlesXYWidget>("NoodlesXY");
+Model *modelNoodlesSeq = createModel<NoodlesSeq, NoodlesSeqWidget>("NoodlesSeq");
 int noodlesArcs = 0;
 
 void init(Plugin *p) {
@@ -526,4 +561,24 @@ void init(Plugin *p) {
     p->addModel(modelNoodlesGrid);
     p->addModel(modelNoodlesArc);
     p->addModel(modelNoodlesXY);
+    p->addModel(modelNoodlesSeq);
+}
+
+rack::engine::Module *noodlesBeside(rack::engine::Module *m) {
+    engine::Module *found = along(m, modelNoodles, false);
+    return found ? found : along(m, modelNoodles, true);
+}
+
+// the look is Rack's to keep, not a patch's
+extern "C" json_t *settingsToJson() {
+    json_t *root = json_object();
+    json_object_set_new(root, "look", json_integer(sn_look()));
+    return root;
+}
+
+extern "C" void settingsFromJson(json_t *root) {
+    if (json_t *j = json_object_get(root, "look")) {
+        const int look = json_integer_value(j);
+        if (look >= SKIN_STYLE_DEVICE && look <= SKIN_STYLE_KNOBS) sn_look() = look;
+    }
 }

@@ -134,6 +134,7 @@ struct ArcKnob : rack::app::ParamWidget {
     }
 
     void draw(const DrawArgs &args) override {
+        if (sn_silver()) circle(args.vg, middle(), mm(ARC_RING + 1.3f), nvgRGB(0x1d, 0x1e, 0x21)); // the ring's dark face
         for (int i = 0; i < 64; i++) circle(args.vg, around(i / 64.f, ARC_RING), mm(0.48f), nvgRGB(0x29, 0x29, 0x2e));
         circle(args.vg, middle(), mm(ARC_KNOB), nvgRGB(0x26, 0x27, 0x2b));
         circle(args.vg, middle(), mm(ARC_CAP), nvgRGB(0x33, 0x35, 0x3a));
@@ -158,8 +159,8 @@ struct ArcKnob : rack::app::ParamWidget {
 
 struct ArcTitle : rack::widget::TransparentWidget {
     void draw(const DrawArgs &args) override {
-        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(ARC_X, 4.6f)), 14, nvgRGB(0xff, 0xff, 0xff), "Noodles Arc");
-        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(ARC_X, 122.f)), 9, nvgRGB(0x9a, 0x9d, 0xa3), "SHIFT: FINE");
+        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(ARC_X, 4.6f)), 14, sn_ink(nvgRGB(0xff, 0xff, 0xff)), "Noodles Arc");
+        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(ARC_X, 122.f)), 9, sn_ink(nvgRGB(0x9a, 0x9d, 0xa3)), "SHIFT: FINE");
     }
 };
 
@@ -174,6 +175,9 @@ struct NoodlesArcWidget : rack::app::ModuleWidget {
         using rack::mm2px;
         setModule(module);
         setPanel(rack::createPanel(rack::asset::plugin(pluginInstance, "res/NoodlesArc.svg")));
+        SnPaper *paper = new SnPaper;
+        paper->box.size = box.size;
+        addChild(paper);
         ArcTitle *title = new ArcTitle;
         title->box.size = box.size;
         addChild(title);

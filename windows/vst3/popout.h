@@ -27,10 +27,11 @@ class Popout {
     void open(HWND view, int which, float scale) {
         if (window_) return;
         HWND owner = GetAncestor(view, GA_ROOT);
-        static const wchar_t *const title[] = {L"", L"Noodles grid", L"Noodles arc", L"Noodles XY"};
+        static const wchar_t *const title[] = {L"", L"Noodles grid", L"Noodles arc", L"Noodles XY", L"Noodles SEQ"};
         int uw = 420, uh = 560;
         if (which == Panels::GRID) vgrid_skin_units(16, 8, &uw, &uh);
         if (which == Panels::ARC) varc_skin_units(VARC_RINGS, &uw, &uh);
+        if (which == Panels::SEQ) uw = SN_SEQ_W, uh = SN_SEQ_H;
 
         WNDCLASSW wc = {};
         wc.style = CS_DBLCLKS;
@@ -45,7 +46,7 @@ class Popout {
         AdjustWindowRectEx(&r, style, FALSE, 0);
         int w = r.right - r.left, h = r.bottom - r.top;
         GetWindowRect(view, &at);
-        int x = which == Panels::XY ? at.left - w : which == Panels::GRID ? at.right : (at.left + at.right - w) / 2;
+        int x = which == Panels::XY ? at.left - w : which == Panels::GRID || which == Panels::SEQ ? at.right : (at.left + at.right - w) / 2;
         int y = which == Panels::ARC ? at.bottom : at.top;
         MONITORINFO m = {sizeof(m)};
         if (GetMonitorInfoW(MonitorFromWindow(view, MONITOR_DEFAULTTONEAREST), &m)) {

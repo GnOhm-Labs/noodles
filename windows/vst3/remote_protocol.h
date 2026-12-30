@@ -31,6 +31,7 @@ typedef struct {
 
 // the virtual arc's rings, for the module "Noodles Arc"
 #define SN_ARC_NAME "Local\\NoodlesArc"
+#define SN_SEQ_NAME "Local\\NoodlesSeq"   // the sequencer (seq_engine.h), for the plugin
 
 typedef struct {
     uint32_t frame;              // counts up with every change
@@ -123,6 +124,7 @@ enum {
     SN_XY = 16,       // the X/Y pad moved. n: 1 X, 2 Y, value: 0-10000
     SN_XY_MAP = 17,   // n: slot 1-6, value: the parameter's number, 0: none
     SN_XY_DEPTH = 19, // n: slot 1-6, value: how much the pad moves it, 0-100 (18 is SN_FOLLOWED)
+    SN_SEQ = 20,      // the SEQ panel: n an op of seq_engine.h, value its value
     SN_FOLLOWED = 18, // inside Noodles only: a mod's controller moved knob n (1-16), X or Y (17, 18), or an amount (19-24)
 };
 

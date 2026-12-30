@@ -31,11 +31,13 @@
 #include "vgrid_win.h"
 #include "vkeys_skin.h"
 #include "vpanes.h"
+#include "seq_win.h"
 #include "hw_norns.h"
 #include "skin_theme.h"
 #include "../../../../windows/vst3/drop_sample.h"
 #include "../../../../windows/vst3/knob_menu.h"
 #include "../../../../windows/vst3/remote_protocol.h"
+#include "../../../../windows/vst3/seq_view.h"
 
 namespace {
 
@@ -588,7 +590,7 @@ void xy_redraw(void) {
     if (!cr) return;
     double ox;
     const double s = xy_scale(&ox);
-    flat_rgb(cr, FLAT_BG, 1);
+    flat_rgb(cr, skin_look() == SKIN_STYLE_DEVICE ? 0xcdd0d4 : FLAT_BG, 1);
     cairo_paint(cr);
     cairo_translate(cr, ox, 0);
     cairo_scale(cr, s, s);
@@ -604,7 +606,7 @@ void xy_redraw(void) {
 
     for (int axis = 0; axis < 2; axis++) {
         const double left = XY_EDGE + axis * (XY_PAD - XY_SLOT_W);
-        flat_rgb(cr, FLAT_SOFT, 1);
+        flat_rgb(cr, skin_look() == SKIN_STYLE_DEVICE ? 0x3f4247 : FLAT_SOFT, 1); // on the panel itself
         xy_text(cr, left, XY_SLOT_Y - 12, XY_SLOT_W, axis ? "Y" : "X", 13);
         for (int n = 0; n < 3; n++) {
             const int slot = axis * 3 + n, top = XY_SLOT_Y + n * (XY_SLOT_H + 4);
@@ -759,6 +761,51 @@ void xy_open(SDL_Window *main_window, double scale) {
     xy_redraw();
 }
 
+//--- seq
+
+pane seq_pane;
+sn_seq_mouse seq_mouse;
+SDL_atomic_t seq_pending;
+
+void seq_redraw(void) {
+    cairo_t *cr = pane_begin(&seq_pane);
+    if (!cr) return;
+    SDL_AtomicSet(&seq_pending, 0);
+    sn_seq_draw(cr, seq_pane.w, seq_pane.h, seq_get());
+    pane_end(&seq_pane, cr);
+}
+
+void seq_close(void) {
+    seq_stop(); // nothing to stop it with once the panel is gone
+    seq_mouse.up();
+    pane_close(&seq_pane);
+    skin_set_seq(0);
+    seq_panel(false);
+}
+
+void seq_open(SDL_Window *main_window, double scale) {
+    if (!pane_open(&seq_pane, "Noodles SEQ", SN_SEQ_W, SN_SEQ_H, main_window, scale, RIGHT)) return;
+    skin_set_seq(1);
+    seq_panel(true);
+    seq_redraw();
+}
+
+void seq_event(const SDL_Event &ev) {
+    int w = 0, h = 0, op = 0, value = 0;
+    SDL_GetWindowSize(seq_pane.win, &w, &h);
+    seq_mouse.range = seq_get().range;
+    if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+        SDL_CaptureMouse(SDL_TRUE);
+        op = seq_mouse.down(w, h, ev.button.x, ev.button.y, value);
+    } else if (ev.type == SDL_MOUSEBUTTONUP) {
+        SDL_CaptureMouse(SDL_FALSE);
+        seq_mouse.up();
+    } else if (ev.type == SDL_MOUSEMOTION) {
+        op = seq_mouse.move(w, h, ev.motion.x, ev.motion.y, value);
+    }
+    if (op) seq_op(op, value);
+}
+
 //--- events
 
 Uint32 id_of(const pane &p) {
@@ -782,6 +829,7 @@ Uint32 window_of(const SDL_Event &ev) {
 
 void vpanes_init(void) {
     redraw_event = SDL_RegisterEvents(1);
+    seq_start([]() { post_redraw(&seq_pending); });
 }
 
 void vpanes_toggle(int button, SDL_Window *main_window, double scale) {
@@ -797,6 +845,9 @@ void vpanes_toggle(int button, SDL_Window *main_window, double scale) {
     } else if (button == SKIN_XY) {
         if (xy_pane.win) xy_close();
         else xy_open(main_window, scale);
+    } else if (button == SKIN_SEQ) {
+        if (seq_pane.win) seq_close();
+        else seq_open(main_window, scale);
     }
 }
 
@@ -833,6 +884,7 @@ void vpanes_redraw(void) {
     keys_redraw();
     crow_redraw();
     xy_redraw();
+    seq_redraw();
 }
 
 void vpanes_xy_follow(int axis, double v) {
@@ -845,6 +897,10 @@ void vpanes_xy_amount(int slot, int percent) {
     if (slot < 0 || slot > 5 || slot == xy_slot) return;
     xy_params.xy_amount[slot] = percent;
     if (xy_pane.win) xy_redraw();
+}
+
+bool vpanes_seq_open(void) {
+    return seq_pane.win != NULL;
 }
 
 bool vpanes_xy_open(void) {
@@ -865,10 +921,25 @@ bool vpanes_handle(const SDL_Event &ev) {
     if (ev.type == redraw_event) {
         if (SDL_AtomicGet(&arc_pending)) arc_redraw();
         if (SDL_AtomicGet(&crow_pending)) crow_redraw();
+        if (SDL_AtomicGet(&seq_pending)) {
+            SDL_AtomicSet(&seq_pending, 0);
+            seq_redraw();
+        }
         return true;
     }
     Uint32 id = window_of(ev);
     if (!id) return false;
+    if (id == id_of(seq_pane)) {
+        if (ev.type == SDL_WINDOWEVENT) {
+            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) seq_close();
+            else seq_redraw();
+        } else if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_MOUSEMOTION) {
+            seq_event(ev);
+        } else {
+            return false; // keys drive norns, as over the norns window
+        }
+        return true;
+    }
     if (id == id_of(xy_pane)) {
         if (ev.type == SDL_WINDOWEVENT) {
             if (ev.window.event == SDL_WINDOWEVENT_CLOSE) xy_close();

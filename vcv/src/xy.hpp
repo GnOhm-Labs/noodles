@@ -206,8 +206,8 @@ struct XYTitle : rack::widget::TransparentWidget {
     void draw(const DrawArgs &args) override {
         using rack::math::Vec;
         using rack::mm2px;
-        const NVGcolor soft = nvgRGB(0x9a, 0x9d, 0xa3);
-        NornsPanel::words(args.vg, mm2px(Vec(XY_W / 2, 5.f)), 14, nvgRGB(0xff, 0xff, 0xff), "Noodles XY");
+        const NVGcolor soft = sn_ink(nvgRGB(0x9a, 0x9d, 0xa3));
+        NornsPanel::words(args.vg, mm2px(Vec(XY_W / 2, 5.f)), 14, sn_ink(nvgRGB(0xff, 0xff, 0xff)), "Noodles XY");
         for (int a = 0; a < 2; a++) {
             NornsPanel::words(args.vg, mm2px(Vec(XY_W / 4 + a * XY_W / 2, XY_SLOT_Y - 4)), 11, soft, a ? "Y" : "X");
         }
@@ -232,6 +232,9 @@ struct NoodlesXYWidget : rack::app::ModuleWidget {
         using rack::mm2px;
         setModule(module);
         setPanel(rack::createPanel(rack::asset::plugin(pluginInstance, "res/NoodlesXY.svg")));
+        SnPaper *paper = new SnPaper;
+        paper->box.size = box.size;
+        addChild(paper);
         XYTitle *title = new XYTitle;
         title->box.size = box.size;
         addChild(title);

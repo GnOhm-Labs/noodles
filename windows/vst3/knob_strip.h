@@ -51,11 +51,18 @@ struct knob_strip {
         cairo_text_extents_t te;
         cairo_text_extents(cr, s, &te);
         cairo_move_to(cr, x - te.width / 2 - te.x_bearing, y - te.height / 2 - te.y_bearing);
-        flat_rgb(cr, rgb, 1);
+        flat_rgb(cr, ink(rgb), 1);
         cairo_show_text(cr, s);
     }
 
-    // a CC knob: the scale lit up to the value, 270 degrees from bottom left
+    // what is written on the panel itself: dark ink on the aluminium look
+    static unsigned ink(unsigned rgb) {
+        if (skin_look() != SKIN_STYLE_DEVICE) return rgb;
+        return rgb == FLAT_TEXT ? 0x26282c : rgb == FLAT_SOFT ? 0x3f4247 : 0x5c6066;
+    }
+    // behind the knobs
+    static void paper(cairo_t *cr) { flat_rgb(cr, skin_look() == SKIN_STYLE_DEVICE ? 0xcdd0d4 : FLAT_BG, 1); }
+
     // a parameter's name over its knob, cut to the knob's room
     static void label(cairo_t *cr, double x, double y, std::string name) {
         cairo_select_font_face(cr, "Helvetica Neue", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -75,16 +82,57 @@ struct knob_strip {
         text(cr, x, y, 12, (cut ? name + "..." : name).c_str(), FLAT_SOFT);
     }
 
-    static void knob(cairo_t *cr, int k, double v, const std::string &name) {
-        const double x = knobX(k), y = knobY(k), r = kRadius, pi = 3.14159265358979;
-        const double from = pi * 0.75, sweep = pi * 1.5, a = from + sweep * v;
-        char s[16];
-        if (name.empty()) {
-            snprintf(s, sizeof(s), "CC %d", k + 1);
-            text(cr, x, y - r - 17, 12, s, FLAT_DIM);
-        } else {
-            label(cr, x, y - r - 17, name);
-        }
+    // the black knob of the VCV sequencer: a grey rim, a dark cap and a white line, turning
+    // 300 degrees. drawn after Rack's own, in its 28 wide artwork
+    static void body(cairo_t *cr, double x, double y, double r, double v) {
+        const double pi = 3.14159265358979, R = 14.17;
+        cairo_save(cr);
+        cairo_translate(cr, x, y);
+        cairo_scale(cr, r / R, r / R);
+        auto wedge = [&](double from, double to, double rad, double grey, double alpha) {
+            cairo_new_path(cr);
+            cairo_move_to(cr, 0, 0);
+            cairo_arc(cr, 0, 0, rad, from * pi / 180, to * pi / 180);
+            cairo_close_path(cr);
+            cairo_set_source_rgba(cr, grey, grey, grey, alpha);
+            cairo_fill(cr);
+        };
+        cairo_pattern_t *rim = cairo_pattern_create_linear(0, -R, 0, R);
+        cairo_pattern_add_color_stop_rgb(rim, 0, 0.69, 0.67, 0.68);
+        cairo_pattern_add_color_stop_rgb(rim, 1, 0, 0, 0);
+        cairo_new_path(cr);
+        cairo_arc(cr, 0, 0, R, 0, 2 * pi);
+        cairo_set_source(cr, rim);
+        cairo_fill(cr);
+        cairo_pattern_destroy(rim);
+        wedge(225, 255, R, 1, 1);
+        wedge(45, 75, R, 1, 0.25);
+        cairo_new_path(cr);
+        cairo_arc(cr, 0, 0, 11.27, 0, 2 * pi);
+        cairo_set_source_rgb(cr, 0.13, 0.125, 0.13);
+        cairo_fill(cr);
+        wedge(-30, 30, 11.27, 0, 0.5);
+        wedge(150, 210, 11.27, 0, 0.5);
+        wedge(45, 75, 11.27, 1, 0.1);
+        wedge(225, 255, 11.27, 1, 0.1);
+        cairo_rotate(cr, (v - 0.5) * 1.66 * pi);
+        cairo_new_path(cr);
+        cairo_arc(cr, 0, 0, 12.5, 0, 2 * pi);
+        cairo_set_line_width(cr, 0.9);
+        cairo_set_source_rgba(cr, 0.12, 0.114, 0.118, 0.82);
+        cairo_stroke(cr);
+        cairo_rectangle(cr, -0.89, -11.24, 1.77, 11.24);
+        cairo_set_source_rgb(cr, 0.93, 0.93, 0.93);
+        cairo_fill(cr);
+        cairo_rectangle(cr, -0.89, -R, 1.77, R - 11.24);
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.75);
+        cairo_fill(cr);
+        cairo_restore(cr);
+    }
+
+    // the black look's: the scale lit up to the value, 270 degrees from bottom left
+    static void arc(cairo_t *cr, double x, double y, double r, double v) {
+        const double pi = 3.14159265358979, from = pi * 0.75, sweep = pi * 1.5, a = from + sweep * v;
         cairo_set_line_width(cr, 3);
         cairo_new_path(cr);
         cairo_arc(cr, x, y, r + 5, from, from + sweep);
@@ -109,6 +157,61 @@ struct knob_strip {
         flat_rgb(cr, FLAT_ACCENT, 1);
         cairo_stroke(cr);
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+    }
+
+    // the aluminium look's: a knurled silver knob with a dark pointer
+    static void silver(cairo_t *cr, double x, double y, double r, double v) {
+        const double pi = 3.14159265358979, a = pi * 0.75 + pi * 1.5 * v;
+        cairo_new_path(cr);
+        cairo_arc(cr, x, y + 3, r, 0, 2 * pi);
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.22);
+        cairo_fill(cr);
+        cairo_pattern_t *p = cairo_pattern_create_linear(0, y - r, 0, y + r);
+        cairo_pattern_add_color_stop_rgb(p, 0, 0.90, 0.91, 0.92);
+        cairo_pattern_add_color_stop_rgb(p, 1, 0.55, 0.57, 0.60);
+        cairo_arc(cr, x, y, r, 0, 2 * pi);
+        cairo_set_source(cr, p);
+        cairo_fill(cr);
+        cairo_pattern_destroy(p);
+        cairo_set_line_width(cr, 1);
+        for (int i = 0; i < 40; i++) {
+            const double t = i * pi / 20;
+            cairo_move_to(cr, x + cos(t) * r * 0.82, y + sin(t) * r * 0.82);
+            cairo_line_to(cr, x + cos(t) * r * 0.98, y + sin(t) * r * 0.98);
+        }
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.22);
+        cairo_stroke(cr);
+        p = cairo_pattern_create_linear(0, y - r * 0.78, 0, y + r * 0.78);
+        cairo_pattern_add_color_stop_rgb(p, 0, 0.97, 0.97, 0.98);
+        cairo_pattern_add_color_stop_rgb(p, 1, 0.76, 0.77, 0.79);
+        cairo_new_path(cr);
+        cairo_arc(cr, x, y, r * 0.78, 0, 2 * pi);
+        cairo_set_source(cr, p);
+        cairo_fill(cr);
+        cairo_pattern_destroy(p);
+        cairo_set_line_width(cr, 3);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_move_to(cr, x + cos(a) * r * 0.3, y + sin(a) * r * 0.3);
+        cairo_line_to(cr, x + cos(a) * r * 0.68, y + sin(a) * r * 0.68);
+        flat_rgb(cr, 0x26282c, 1);
+        cairo_stroke(cr);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+    }
+
+    static void knob(cairo_t *cr, int k, double v, const std::string &name) {
+        const double x = knobX(k), y = knobY(k), r = kRadius, pi = 3.14159265358979;
+        const double from = pi * 0.75, sweep = pi * 1.5, a = from + sweep * v;
+        char s[16];
+        if (name.empty()) {
+            snprintf(s, sizeof(s), "CC %d", k + 1);
+            text(cr, x, y - r - 17, 12, s, FLAT_DIM);
+        } else {
+            label(cr, x, y - r - 17, name);
+        }
+        const int look = skin_look();
+        if (look == SKIN_STYLE_KNOBS) body(cr, x, y, r + 2, v);
+        else if (look == SKIN_STYLE_DEVICE) silver(cr, x, y, r + 2, v);
+        else arc(cr, x, y, r, v);
         snprintf(s, sizeof(s), "%.1f", v * 127);
         text(cr, x, y + r + 16, 12, s, FLAT_TEXT);
     }

@@ -127,8 +127,8 @@ struct GridPads : rack::widget::OpaqueWidget {
 
 struct GridTitle : rack::widget::TransparentWidget {
     void draw(const DrawArgs &args) override {
-        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(71.12f, 4.6f)), 14, nvgRGB(0xff, 0xff, 0xff), "Noodles Grid");
-        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(71.12f, 122.f)), 9, nvgRGB(0x9a, 0x9d, 0xa3),
+        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(71.12f, 4.6f)), 14, sn_ink(nvgRGB(0xff, 0xff, 0xff)), "Noodles Grid");
+        NornsPanel::words(args.vg, rack::mm2px(rack::math::Vec(71.12f, 122.f)), 9, sn_ink(nvgRGB(0x9a, 0x9d, 0xa3)),
                           "SHIFT-CLICK HOLDS A PAD");
     }
 };
@@ -142,6 +142,9 @@ struct NoodlesGridWidget : rack::app::ModuleWidget {
         using rack::mm2px;
         setModule(module);
         setPanel(rack::createPanel(rack::asset::plugin(pluginInstance, "res/NoodlesGrid.svg")));
+        SnPaper *paper = new SnPaper;
+        paper->box.size = box.size;
+        addChild(paper);
         GridTitle *title = new GridTitle;
         title->box.size = box.size;
         addChild(title);

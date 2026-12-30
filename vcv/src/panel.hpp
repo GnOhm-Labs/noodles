@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "look.hpp"
 #include "skin_theme.h" // the colours
 #include "view.h"
 #include <cstring>
@@ -29,7 +30,7 @@ struct NornsPanel : rack::widget::OpaqueWidget {
 
     static const int CC_BUTTON = 100; // the module's own: not one of norns'
     bool inRack = false; // false: the picture in the module browser
-    bool has[4] = {};    // CC, grid, arc, XY are in the rack: their buttons are lit
+    bool has[5] = {};    // CC, grid, arc, XY, SEQ are in the rack: their buttons are lit
     int want = 0;        // and the one just pressed, for the widget to add or remove
     NornsView view = {};
     uint32_t frame = 0;
@@ -63,22 +64,23 @@ struct NornsPanel : rack::widget::OpaqueWidget {
 
     static const Spot *spots(int *n) {
         static const Spot s[] = {
-            // 4, 5 and 4 with HARD, from the screen's left edge to VOLUME's right. CC stands in for$
-            // norns has MIC (the module has IN L and IN R), here after ARC. CC, GRID, ARC and XY put their
+            // 4, 6 and 4 with HARD, from the screen's left edge to VOLUME's right. CC stands in for$
+            // norns has MIC (the module has IN L and IN R), here after ARC. CC, GRID, ARC, XY and SEQ put their
             // module beside this one
-            {SKIN_PAGE1 + 0, 11.00f, 14.00f, 10.00f, 7.60f, "MIX"},
-            {SKIN_PAGE1 + 1, 21.50f, 14.00f, 10.00f, 7.60f, "TAPE"},
-            {SKIN_PAGE1 + 2, 32.00f, 14.00f, 10.00f, 7.60f, "HOME"},
-            {SKIN_PAGE1 + 3, 42.50f, 14.00f, 10.00f, 7.60f, "PARAMS"},
-            {CC_BUTTON, 76.20f, 14.00f, 10.00f, 7.60f, "CC"},
-            {SKIN_GRID, 55.20f, 14.00f, 10.00f, 7.60f, "GRID"},
-            {SKIN_ARC, 65.70f, 14.00f, 10.00f, 7.60f, "ARC"},
-            {SKIN_XY, 86.70f, 14.00f, 10.00f, 7.60f, "XY"},
-            {SKIN_KEYS, 97.20f, 14.00f, 10.00f, 7.60f, "KEYS"},
-            {SKIN_CROW, 109.90f, 14.00f, 10.00f, 7.60f, "CROW"},
-            {SKIN_MAIDEN, 120.40f, 14.00f, 10.00f, 7.60f, "MAIDEN"},
-            {SKIN_MANUAL, 130.90f, 14.00f, 10.00f, 7.60f, "MANUAL"},
-            {SKIN_HARD, 141.40f, 14.00f, 10.00f, 7.60f, "HARD"},
+            {SKIN_PAGE1 + 0, 10.60f, 14.00f, 9.20f, 7.60f, "MIX"},
+            {SKIN_PAGE1 + 1, 20.30f, 14.00f, 9.20f, 7.60f, "TAPE"},
+            {SKIN_PAGE1 + 2, 30.00f, 14.00f, 9.20f, 7.60f, "HOME"},
+            {SKIN_PAGE1 + 3, 39.70f, 14.00f, 9.20f, 7.60f, "PARAMS"},
+            {CC_BUTTON, 71.30f, 14.00f, 9.20f, 7.60f, "CC"},
+            {SKIN_GRID, 51.90f, 14.00f, 9.20f, 7.60f, "GRID"},
+            {SKIN_ARC, 61.60f, 14.00f, 9.20f, 7.60f, "ARC"},
+            {SKIN_XY, 81.00f, 14.00f, 9.20f, 7.60f, "XY"},
+            {SKIN_SEQ, 90.70f, 14.00f, 9.20f, 7.60f, "SEQ"},
+            {SKIN_KEYS, 100.40f, 14.00f, 9.20f, 7.60f, "KEYS"},
+            {SKIN_CROW, 112.60f, 14.00f, 9.20f, 7.60f, "CROW"},
+            {SKIN_MAIDEN, 122.30f, 14.00f, 9.20f, 7.60f, "MAIDEN"},
+            {SKIN_MANUAL, 132.00f, 14.00f, 9.20f, 7.60f, "MANUAL"},
+            {SKIN_HARD, 141.70f, 14.00f, 9.20f, 7.60f, "HARD"},
             {SKIN_K1 + 0, 11.25f, 27.00f, 10.50f, 10.50f, "K1"},
             {SKIN_E1 + 0, 29.00f, 27.00f, 14.00f, 14.00f, "E1"},
             // three columns spread evenly from the screen to where HARD ends
@@ -136,7 +138,7 @@ struct NornsPanel : rack::widget::OpaqueWidget {
         at = e.pos;
         turned = 0;
         held = s ? s->id : SKIN_NONE;
-        if (held == CC_BUTTON || held == SKIN_GRID || held == SKIN_ARC || held == SKIN_XY) {
+        if (held == CC_BUTTON || held == SKIN_GRID || held == SKIN_ARC || held == SKIN_XY || held == SKIN_SEQ) {
             want = held; // done in the widget's step, not in the middle of the click
         } else if (!running) {
             if (screen) view_launch();
@@ -218,6 +220,7 @@ struct NornsPanel : rack::widget::OpaqueWidget {
         if (id == SKIN_GRID) return has[1];
         if (id == SKIN_ARC) return has[2];
         if (id == SKIN_XY) return has[3];
+        if (id == SKIN_SEQ) return has[4];
         if (id == SKIN_KEYS) return s.keys_open;
         if (id == SKIN_CROW) return s.crow_open;
         if (id == SKIN_MUTE) return s.out_muted;
@@ -256,7 +259,7 @@ struct NornsPanel : rack::widget::OpaqueWidget {
     }
 
     // a knurled knob of radius 50, in layout units, around 0, 0
-    static void knob(NVGcontext *vg, float a, float m, bool live) {
+    static void knob(NVGcontext *vg, float a, float m, bool pointer, bool live) { // only VOLUME has a pointer
         const float r = 50, top = r - 9;
         const int ridges = 48;
         nvgBeginPath(vg);
@@ -279,6 +282,7 @@ struct NornsPanel : rack::widget::OpaqueWidget {
         nvgCircle(vg, 0, 0, top);
         shade(vg, -top, top, 0x3a3a42, 0x26262b);
         edge(vg, 0.1f);
+        if (!pointer) return;
         nvgBeginPath(vg);
         nvgMoveTo(vg, std::cos(m) * top * 0.45f, std::sin(m) * top * 0.45f);
         nvgLineTo(vg, std::cos(m) * (top - 5), std::sin(m) * (top - 5));
@@ -311,15 +315,23 @@ struct NornsPanel : rack::widget::OpaqueWidget {
                 nvgSave(vg);
                 nvgTranslate(vg, c.x, c.y);
                 nvgScale(vg, d.x / 100, d.x / 100); // the knob is 100 units across
-                if (id == SKIN_FADER) { // three quarters of a turn, from seven o'clock round to five
+                if (sn_look() != SKIN_STYLE_FLAT) {
+                    // encoders have no pointer (their light or knurl turns); VOLUME keeps one
+                    const bool fader = id == SKIN_FADER;
+                    const float level = rack::math::clamp((float)view.state.out_level, 0.f, 1.f);
+                    const float line = (level - 0.5f) * 1.5f * (float)M_PI;
+                    const float face = fader ? 0 : view.state.enc_ticks[id - SKIN_E1] * (2 * (float)M_PI / 64);
+                    if (sn_silver()) sn_silver_knob(vg, 50, face, fader ? &line : NULL);
+                    else sn_rack_knob(vg, 50, face, fader ? &line : NULL);
+                } else if (id == SKIN_FADER) { // three quarters of a turn, from seven o'clock round to five
                     float turn = rack::math::clamp((float)view.state.out_level, 0.f, 1.f) * 1.5f * (float)M_PI;
-                    knob(vg, turn, 0.75f * (float)M_PI + turn, !view.state.out_muted);
+                    knob(vg, turn, 0.75f * (float)M_PI + turn, true, !view.state.out_muted);
                 } else {
                     const int ticks = view.state.enc_ticks[id - SKIN_E1];
-                    knob(vg, ticks * (2 * (float)M_PI / 48 / 3), -(float)M_PI / 2 + ticks * (2 * (float)M_PI / 64), true);
+                    knob(vg, ticks * (2 * (float)M_PI / 48 / 3), 0, false, true);
                 }
                 nvgRestore(vg);
-                words(vg, Vec(c.x, c.y + d.y / 2 + 8), 10, dim, s[i].label);
+                words(vg, Vec(c.x, c.y + d.y / 2 + 8), 10, sn_ink(dim), s[i].label);
             } else {
                 bool key = id >= SKIN_K1 && id <= SKIN_K3;
                 bool down = held == id || (key && view.state.key_down[id - SKIN_K1]);

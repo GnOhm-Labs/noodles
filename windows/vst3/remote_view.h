@@ -27,7 +27,7 @@ class RemoteView : public knob_strip {
 
     // the grid, arc and X/Y windows (popout.h): which are open, to light their buttons, and
     // the one whose button was just pressed
-    bool popped[4] = {};
+    bool popped[5] = {};
     int wanted = Panels::NONE;
 
     RemoteView() {
@@ -153,6 +153,7 @@ class RemoteView : public knob_strip {
         st.grid_open = popped[Panels::GRID];
         st.arc_open = popped[Panels::ARC];
         skin_set_xy(popped[Panels::XY]);
+        skin_set_seq(popped[Panels::SEQ]);
         noted_ = noted_ && GetTickCount() - noteAt_ < 4000;
         if (noted_) st.toast = note_;
 
@@ -204,12 +205,13 @@ class RemoteView : public knob_strip {
         cairo_restore(cr);
         if (!open) return;
 
-        const bool all = !stripDrawn_ || buffer != buffer_;
+        const bool all = !stripDrawn_ || buffer != buffer_ || stripLook_ != skin_look();
+        stripLook_ = skin_look();
         cairo_t *c = cairo_create(strip_);
         cairo_translate(c, 0, -top);
         cairo_scale(c, scale_, scale_);
         if (all) {
-            flat_rgb(c, FLAT_BG, 1);
+            paper(c);
             cairo_paint(c);
             char line[48];
             snprintf(line, sizeof(line), "SAFETY BUFFER  %u", buffer);
@@ -219,7 +221,7 @@ class RemoteView : public knob_strip {
             if (!all && knobs[k] == knobs_[k]) continue;
             if (!all) {
                 cairo_rectangle(c, knobX(k) - 56, knobY(k) - 55, 112, 110);
-                flat_rgb(c, FLAT_BG, 1);
+                paper(c);
                 cairo_fill(c);
             }
             knob(c, k, knobs[k], names_[k]);
@@ -267,8 +269,8 @@ class RemoteView : public knob_strip {
                     fader(y);
                 }
             }
-        } else if (c == SKIN_GRID || c == SKIN_ARC || c == SKIN_XY) {
-            wanted = c == SKIN_GRID ? Panels::GRID : c == SKIN_ARC ? Panels::ARC : Panels::XY;
+        } else if (c == SKIN_GRID || c == SKIN_ARC || c == SKIN_XY || c == SKIN_SEQ) {
+            wanted = c == SKIN_GRID ? Panels::GRID : c == SKIN_ARC ? Panels::ARC : c == SKIN_XY ? Panels::XY : Panels::SEQ;
         } else if (c != SKIN_NONE) {
             send(SN_CLICK, c, 0);
         }
@@ -335,6 +337,7 @@ class RemoteView : public knob_strip {
     }
 
   private:
+    int stripLook_ = -1; // the look the knobs were last drawn in
     std::string names_[16];
     uint64_t paramsAt_ = ~0ull;
     DWORD looked_ = 0;

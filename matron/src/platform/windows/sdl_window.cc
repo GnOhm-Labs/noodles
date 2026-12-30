@@ -28,6 +28,7 @@
 #include "../../../../windows/vst3/drop_sample.h"
 #include "../../../../windows/vst3/knob_menu.h"
 #include "send_win.h"
+#include "seq_win.h"
 #include "settings_win.h"
 #include <string>
 #include "sdl_bridge.h"
@@ -102,7 +103,7 @@ static void draw_strip(cairo_t *cr, int w, int h) {
     cairo_save(cr);
     cairo_rectangle(cr, 0, knob_strip::kSkin * s, w, h - knob_strip::kSkin * s);
     cairo_clip(cr);
-    flat_rgb(cr, FLAT_BG, 1);
+    knob_strip::paper(cr);
     cairo_paint(cr);
     cairo_translate(cr, ox, 0);
     cairo_scale(cr, s, s);
@@ -115,7 +116,7 @@ static void draw_strip(cairo_t *cr, int w, int h) {
 static void share_state(void) {
     skin_state_t shared = skin;
     shared.toast = NULL;
-    remote_state(&shared, sizeof(shared), skin_style());
+    remote_state(&shared, sizeof(shared), skin_look());
 }
 
 // what is on the canvas, to draw no more than has changed: all of it takes tens of ms, a knob a few
@@ -129,7 +130,7 @@ static struct {
 
 // true if all that differs from the canvas is how far E1-E3 and VOLUME are turned (black look)
 static bool only_turned(void) {
-    if (!shown.drawn || !skin_out_knob() || skin.toast || shown.style != skin_style() || shown.open != knobs_open) {
+    if (!shown.drawn || !skin_out_knob() || skin.toast || shown.style != skin_look() || shown.open != knobs_open) {
         return false;
     }
     for (int k = 0; k < 16; k++) {
@@ -150,7 +151,7 @@ static int lit_told;
 
 static void tell_lit(void) {
     const int lit = (skin.grid_open ? 1 : 0) | (skin.arc_open ? 2 : 0) | (skin.keys_open ? 4 : 0) |
-                    (skin.crow_open ? 8 : 0) | (skin.hard ? 16 : 0) | (vpanes_xy_open() ? 32 : 0);
+                    (skin.crow_open ? 8 : 0) | (skin.hard ? 16 : 0) | (vpanes_xy_open() ? 32 : 0) | (vpanes_seq_open() ? 64 : 0);
     if (lit == lit_told) return;
     lit_told = lit;
     char line[64];
@@ -207,7 +208,7 @@ static void redraw(bool oled_only = false) {
         if (knobs_open) draw_strip(cr, dst->w, dst->h);
     }
     if (!oled_only) {
-        shown.drawn = true, shown.open = knobs_open, shown.style = skin_style();
+        shown.drawn = true, shown.open = knobs_open, shown.style = skin_look();
         memcpy(&shown.st, &skin, sizeof(skin));
         for (int k = 0; k < 16; k++) shown.knobs[k] = knobs[k], shown.names[k] = knob_names[k];
     }
@@ -889,16 +890,18 @@ static void title_bars(void) {
 
 static void button_press(int c);
 
-// right-click beside the controls: black or the aluminium of the hardware
+// right-click beside the controls: black, black with the sequencer's knobs, or the aluminium
+// of the hardware
 static void look_menu(void) {
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     if (!SDL_GetWindowWMInfo(the_window, &info)) return;
     HWND hwnd = info.info.win.window;
-    const bool black = skin_style() == SKIN_STYLE_FLAT;
     HMENU menu = CreatePopupMenu();
-    AppendMenuA(menu, MF_STRING | (black ? MF_CHECKED : 0), 1, "Black");
-    AppendMenuA(menu, MF_STRING | (black ? 0 : MF_CHECKED), 2, "Aluminium");
+    const int was = skin_look();
+    AppendMenuA(menu, MF_STRING | (was == SKIN_STYLE_FLAT ? MF_CHECKED : 0), 1, "Black");
+    AppendMenuA(menu, MF_STRING | (was == SKIN_STYLE_KNOBS ? MF_CHECKED : 0), 4, "Black, new knobs");
+    AppendMenuA(menu, MF_STRING | (was == SKIN_STYLE_DEVICE ? MF_CHECKED : 0), 2, "Aluminium");
     AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(menu, MF_STRING, 3, "Soundcard setup...");
     POINT at;
@@ -911,8 +914,8 @@ static void look_menu(void) {
         button_press(SKIN_SETUP);
         return;
     }
-    skin_set_style(picked == 1 ? SKIN_STYLE_FLAT : SKIN_STYLE_DEVICE);
-    int style = skin_style();
+    skin_set_style(picked == 1 ? SKIN_STYLE_FLAT : picked == 4 ? SKIN_STYLE_KNOBS : SKIN_STYLE_DEVICE);
+    int style = skin_look();
     grid_setting(".skin", &style, true);
     title_bars();
     redraw();
@@ -1134,10 +1137,10 @@ static void button_press(int c) {
         else open_grid();
         title_bars();
         redraw();
-    } else if (c == SKIN_ARC || c == SKIN_KEYS || c == SKIN_CROW || c == SKIN_XY) {
+    } else if (c == SKIN_ARC || c == SKIN_KEYS || c == SKIN_CROW || c == SKIN_XY || c == SKIN_SEQ) {
         vpanes_toggle(c, the_window, geom.s > 0 ? geom.s : 1);
         vpanes_lit(&skin);
-        if (c == SKIN_XY) shown.drawn = false; // its light is not in skin
+        if (c == SKIN_XY || c == SKIN_SEQ) shown.drawn = false; // their lights are not in skin
         title_bars();
         redraw();
     } else if (c == SKIN_MIC) {
@@ -1315,7 +1318,7 @@ static void handle_show(int kind, int n, int value) {
             tell_lit();
         }
         if ((n >= SKIN_PAGE1 && n <= SKIN_MANUAL) || n == SKIN_MUTE || n == SKIN_SETUP || n == SKIN_HARD ||
-            n == SKIN_XY) {
+            n == SKIN_XY || n == SKIN_SEQ) {
             button_press(n);
         }
         return;
@@ -1352,6 +1355,9 @@ static void handle_show(int kind, int n, int value) {
         if (n == 1) snprintf(line, sizeof(line), "_norns.xy(%.4f, nil)", v);
         else snprintf(line, sizeof(line), "_norns.xy(nil, %.4f)", v);
         run_lua(line);
+        return;
+    } else if (kind == REMOTE + 20) { // SN_SEQ
+        seq_op(n, value);
         return;
     } else if (kind == REMOTE + 17) { // SN_XY_MAP
         char line[48];
