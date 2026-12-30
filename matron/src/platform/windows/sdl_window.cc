@@ -785,6 +785,25 @@ double sdl_bridge_arc_dot(int ring) {
     return vpanes_arc_dot(ring);
 }
 
+void sdl_bridge_seq_op(int op, int value) {
+    seq_op(op, value);
+}
+
+// CC 1-8 each step's note as played (semitones + 36), 41-48 as set, 11-18 on, 20 mode,
+// 21 step length, 22 root, 23 scale, 24 where to, 25 running, 26 the step playing (0: none),
+// 27 steps used, 28 range
+void sdl_bridge_seq_state(int *cc) {
+    const sn_seq s = seq_get();
+    for (int i = 0; i < 64; i++) cc[i] = -1;
+    for (int i = 0; i < 8; i++) {
+        cc[1 + i] = sn_seq_snap(s.pitch[i], s.scale, s.range) + 36;
+        cc[41 + i] = s.pitch[i] + 36;
+        cc[11 + i] = s.on[i] ? 1 : 0;
+    }
+    cc[20] = s.mode, cc[21] = s.div, cc[22] = s.root, cc[23] = s.scale, cc[24] = s.out;
+    cc[25] = s.run ? 1 : 0, cc[26] = s.at + 1, cc[27] = s.len, cc[28] = s.range;
+}
+
 // _norns.window_remote: a controller run by a mod presses and turns as the plugin's window does
 void sdl_bridge_remote(int kind, int n, int value) {
     remote_control(kind, n, value);

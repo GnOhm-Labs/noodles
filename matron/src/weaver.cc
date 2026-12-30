@@ -736,6 +736,23 @@ void w_init(void) {
         sdl_bridge_remote((int)luaL_checkinteger(l, 1), (int)luaL_checkinteger(l, 2), (int)luaL_checkinteger(l, 3));
         return 0;
     });
+    // the SEQ panel's sequencer, for a controller run by a mod. op: SN_SEQ_* (seq_engine.h)
+    lua_register_norns("seq_op", [](lua_State *l) -> int {
+        sdl_bridge_seq_op((int)luaL_checkinteger(l, 1), (int)luaL_checkinteger(l, 2));
+        return 0;
+    });
+    // its state as CC number -> value, as the Electra One is told it
+    lua_register_norns("seq_get", [](lua_State *l) -> int {
+        int cc[64];
+        sdl_bridge_seq_state(cc);
+        lua_newtable(l);
+        for (int i = 0; i < 64; i++) {
+            if (cc[i] < 0) continue;
+            lua_pushinteger(l, cc[i]);
+            lua_rawseti(l, -2, i);
+        }
+        return 1;
+    });
     lua_register_norns("window_arc_push", [](lua_State *l) -> int {
         sdl_bridge_show_control(111, (int)luaL_checkinteger(l, 1) - 1, (int)luaL_checkinteger(l, 2));
         return 0;

@@ -33,6 +33,9 @@ extern void sdl_bridge_destroy_window(SDL_Window *window);
 extern void sdl_bridge_show_control(int kind, int n, int value);
 #ifdef _WIN32
 // kind 1 = key, 2 = enc, 3 = a button of the window (device_skin.h)
+// the SEQ panel's sequencer (Windows). cc: 64 values, -1 where there is none
+void sdl_bridge_seq_op(int op, int value);
+void sdl_bridge_seq_state(int *cc);
 extern void sdl_bridge_remote(int kind, int n, int value);
 // where the on-screen arc's knob has its dot, in turns
 extern double sdl_bridge_arc_dot(int ring);
