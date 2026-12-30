@@ -102,6 +102,8 @@ extern void skin_units(int *w, int *h);
 extern void skin_geom(int w, int h, skin_geom_t *g);
 
 // control under device pixel x/y, SKIN_NONE if none
+// whether a window point is on the message (toast) now shown
+int skin_toast_hit(const skin_geom_t *g, int x, int y);
 extern int skin_hit(const skin_geom_t *g, double x, double y);
 
 // centre of the encoder nearest to device pixel x/y: 1-3

@@ -985,6 +985,14 @@ static void draw_button(cairo_t *cr, int i, const skin_state_t *st) {
     cairo_show_text(cr, label);
 }
 
+static double toast_box[4]; // where the message was last drawn: x, y, width, height
+
+int skin_toast_hit(const skin_geom_t *g, int x, int y) {
+    if (g->s <= 0 || toast_box[2] <= 0) return 0;
+    const double u = (x - g->ox) / g->s, v = (y - g->oy) / g->s;
+    return u >= toast_box[0] && u < toast_box[0] + toast_box[2] && v >= toast_box[1] && v < toast_box[1] + toast_box[3];
+}
+
 // a message under the buttons, right of E1: a dark pill like a notification
 static void draw_toast(cairo_t *cr, const char *text, int recording) {
     cairo_select_font_face(cr, "Helvetica Neue", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -998,6 +1006,7 @@ static void draw_toast(cairo_t *cr, const char *text, int recording) {
         w = right - 300;
     }
     double x = right - w, y = cy - h / 2;
+    toast_box[0] = x, toast_box[1] = y, toast_box[2] = w, toast_box[3] = h;
     if (FLAT) {
         rounded_rect(cr, x, y, w, h, h / 2);
         flat_rgb(cr, FLAT_FACE_DOWN, 1);
@@ -1197,6 +1206,8 @@ void skin_draw_controls(cairo_t *cr, const skin_geom_t *g, const skin_state_t *s
     }
     if (st->toast != NULL && st->toast[0] != '\0') {
         draw_toast(cr, st->toast, st->recording);
+    } else {
+        toast_box[2] = 0;
     }
     for (int i = 0; i < 3; i++) {
         if (FLAT) {

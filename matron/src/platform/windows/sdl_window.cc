@@ -1319,10 +1319,12 @@ static DWORD WINAPI look_for_update(void *) {
     return 0;
 }
 
+static char update_note[80]; // the message that opens the release page when clicked
+
 static void show_update(int v) {
-    static char note[64];
-    snprintf(note, sizeof(note), "Update available: %d.%d.%d", v / 1000000, v / 1000 % 1000, v % 1000);
-    skin.toast = note;
+    snprintf(update_note, sizeof(update_note), "Update available: %d.%d.%d  \xc2\xb7  click to get it", v / 1000000,
+             v / 1000 % 1000, v % 1000);
+    skin.toast = update_note;
     SDL_AddTimer(10000, note_over, (void *)(intptr_t)++note_count);
     redraw();
 }
@@ -1566,6 +1568,12 @@ void sdl_bridge_run(void) {
             return;
         } else if (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) {
             handle_key(&ev.key);
+        } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT && skin.toast == update_note &&
+                   skin_toast_hit(&geom, ev.button.x, ev.button.y)) {
+            ShellExecuteA(NULL, "open", "https://github.com/GnOhm-Labs/noodles/releases/latest", NULL, NULL,
+                          SW_SHOWNORMAL);
+            skin.toast = NULL;
+            redraw();
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
             button_down(ev.button.x, ev.button.y, ev.button.clicks);
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_RIGHT) {
