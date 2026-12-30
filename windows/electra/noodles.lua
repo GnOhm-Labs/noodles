@@ -864,7 +864,7 @@ settings:setPaintCallback(function(control)
         graphics.setColor(lit and 0xF49500 or 0x303030)
         graphics.fillRect(x + 3, 20, BOX - 6, 62)
         local name, value = b.name, nil
-        if b == RUN then name, value = heard and "" or "no Noodles", seq[25] == 1 and "RUN" or "STOPPED"
+        if b == RUN then name, value = heard and "" or "waiting", seq[25] == 1 and "RUN" or "STOPPED"
         elseif b == RESET then value = "RESET"
         else value = b.text(seq[b.op]) end
         graphics.setColor(0x8A8A92)

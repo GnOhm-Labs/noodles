@@ -27,8 +27,8 @@
 -- Noodles' own while the on-screen arc is there, so the Electra, the window, the
 -- plugin and Rack agree
 --
--- the SEQ page (Noodles only, its sequencer), channel 11: CC numbers are the sequencer's own
--- (sdl_bridge_seq_state). to the Electra its state; from it the same numbers as clicks,
+-- the SEQ page, channel 11: an 8 step sequencer, Noodles' own or on a norns by itself the
+-- one in lib/seq.lua. CC numbers are the sequencer's (sdl_bridge_seq_state). to the Electra its state; from it the same numbers as clicks,
 -- with 21-24, 27 and 28 as 63 (the one before) or 65. CC 30: the page is shown, or not
 --
 -- ring names: channel 14, CC number = ring 1-4, spelled like the pad names. they
@@ -71,6 +71,7 @@ local pad_at                               -- the last move of the X/Y pad or a 
 
 local seq_page = false     -- the Electra shows SEQ
 local seq_told = {}
+local watcher, ticks = nil, 0    -- the metro that keeps the Electra up to date
 
 local function lately(at, seconds) return at and util.time() - at < seconds end
 local fresh = true                         -- the Electra may still show the last session
@@ -488,10 +489,22 @@ local function send_dots(out)
   end
 end
 
+local own_seq            -- lib/seq.lua, loaded on a norns by itself
+
+-- the sequencer: what it says it is, and how to work it. nil: none (an older Noodles)
+local function sequencer()
+  if _norns.seq_get then return _norns.seq_get, _norns.seq_op end
+  if _norns.window_remote then return end
+  own_seq = own_seq or require 'electractrl/lib/seq'
+  return own_seq.get, own_seq.op
+end
+
 local function send_seq(out)
-  if not _norns.seq_get then return end
-  if seq_page then _norns.seq_op(0, 1) end -- so the DAW's play starts it
-  for cc, v in pairs(_norns.seq_get()) do
+  local get, op = sequencer()
+  if not get then return end
+  if seq_page then op(0, 1) end -- so the DAW's play starts it
+  if own_seq and ticks % 40 == 0 then own_seq.save() end
+  for cc, v in pairs(get()) do
     -- the playing step only while it can be seen
     if v ~= seq_told[cc] and (seq_page or cc ~= 26) then
       seq_told[cc] = v
@@ -503,7 +516,6 @@ end
 -- the values change from the menu, the script and other controllers too: looked at ten
 -- times a second (the sequencer twenty). a script's end frees every metro (after the hook below, which forgets
 -- ours: freeing it again later could take one the next script has), so it is made anew
-local watcher, ticks = nil, 0
 local flush
 local function watch()
   if watcher then return end
@@ -734,14 +746,15 @@ local function wire()
       end
       if status == 0xBA then
         local cc, v = data[2], data[3]
+        local _, op = sequencer()
         if cc == 30 then
           seq_page = v > 0
           if seq_page then seq_told = {} end
-        elseif _norns.seq_op then
+        elseif op then
           if (cc >= 21 and cc <= 24) or cc == 27 or cc == 28 then v = v - 64 end
           -- turned on the Electra: it already shows this, do not echo it back late
           if cc >= 1 and cc <= 8 then seq_told[40 + cc] = v end
-          _norns.seq_op(cc, v)
+          op(cc, v)
         end
         return
       end
@@ -805,7 +818,33 @@ local function wire()
     watcher = nil
     watch()
   end
+
+  -- and every clock, after that: the sequencer of its own starts again
+  if standalone() then
+    sequencer()
+    local cleanup = clock.cleanup
+    clock.cleanup = function(...)
+      cleanup(...)
+      own_seq.restart()
+    end
+  end
 end
+
+-- MIDI or Link start and stop reach the sequencer as well as the script
+local function follow_transport()
+  if not own_seq then return end
+  local begin, finish = clock.transport.start, clock.transport.stop
+  clock.transport.start = function(...)
+    own_seq.transport(true, seq_page)
+    if begin then return begin(...) end
+  end
+  clock.transport.stop = function(...)
+    own_seq.transport(false, seq_page)
+    if finish then return finish(...) end
+  end
+end
+
+mod.hook.register("script_post_init", "electractrl", follow_transport)
 
 -- SYSTEM > MODS > electractrl on a norns by itself: E2 picks a knob or an X/Y slot, E3
 -- gives it a parameter of the loaded script, K2 goes back

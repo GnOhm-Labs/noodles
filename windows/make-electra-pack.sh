@@ -11,6 +11,7 @@ repo, out = sys.argv[1:]
 electra = os.path.join(repo, "windows", "electra")
 files = {"README.md": "PACK.md", "noodles.epr": "noodles.epr", "noodles.lua": "noodles.lua",
          "electractrl/lib/mod.lua": "electractrl/lib/mod.lua",
+         "electractrl/lib/seq.lua": "electractrl/lib/seq.lua",
          "electratest/electratest.lua": "electratest/electratest.lua"}
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name, source in files.items():
