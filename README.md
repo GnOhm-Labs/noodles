@@ -81,6 +81,15 @@ One finger moves up to six of the script's parameters, each as much as you like.
 
 <p align="center"><img src="windows/guide/xy.png" width="360" alt="The X/Y pad"></p>
 
+## The sequencer
+
+Press **SEQ**: an 8-step sequencer on Noodles' clock, playing into your script or your synths.
+Drag a slider to set a step's note in semitones, click its number to make it a rest, and pick the
+play mode, step length, root and scale. In a DAW it follows the host's play and stop. It is also a
+[module in VCV Rack](#in-vcv-rack-2) and a [page on the Electra One](#an-electra-one-as-a-control-surface).
+
+<p align="center"><img src="windows/guide/seq.png" width="700" alt="The SEQ sequencer"></p>
+
 ## Mods
 
 Norns mods work: get them in maiden, turn them on in SYSTEM > MODS, and restart Noodles.
@@ -90,7 +99,7 @@ Norns mods work: get them in maiden, turn them on in SYSTEM > MODS, and restart 
 ## An Electra One as a control surface
 
 Only if you have an **Electra One mk2**: it can be Noodles' buttons, keys and knobs, a 16 x 8 grid, a four ring arc,
-16 knobs and the X/Y pad. The installer has the mod and the preset: see [how to set it up](windows/electra/README.md).
+16 knobs, the X/Y pad and the sequencer. The installer has the mod and the preset: see [how to set it up](windows/electra/README.md).
 
 <p align="center">
   <img src="windows/guide/electra-noodles.png" width="420" alt="Electra One: NOODLES page">
@@ -98,6 +107,7 @@ Only if you have an **Electra One mk2**: it can be Noodles' buttons, keys and kn
   <img src="windows/guide/electra-arc.png" width="420" alt="Electra One: ARC page">
   <img src="windows/guide/electra-cc.png" width="420" alt="Electra One: CC page">
   <img src="windows/guide/electra-xy.png" width="420" alt="Electra One: XY page">
+  <img src="windows/guide/electra-seq.png" width="420" alt="Electra One: SEQ page">
 </p>
 
 ## In your DAW
@@ -117,9 +127,10 @@ pressure and CC 1-4.
 
 <p align="center"><img src="windows/guide/module.png" width="600" alt="The Noodles module"></p>
 
-With extra modules for CC, grid, arc and the X/Y pad:
+With extra modules for the sequencer, CC, grid, arc and the X/Y pad:
 
 <p align="center">
+  <img src="windows/guide/module-seq.png" height="300" alt="SEQ module">
   <img src="windows/guide/module-cc.png" height="300" alt="CC expander">
   <img src="windows/guide/module-grid.png" height="300" alt="Grid module">
   <img src="windows/guide/module-arc.png" height="300" alt="Arc module">
