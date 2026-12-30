@@ -118,3 +118,10 @@ was no way to hear about a new version other than looking on GitHub.
 - Electra One: one preset, "Noodles", with five pages: NOODLES, GRID, ARC, CC and XY. It replaces "Noodles grid".
 - What you move on the Electra moves on screen, and amounts follow both ways.
 - HARD: the knobs and X/Y pad follow what the hardware norns runs, and start with the settings you have here.
+
+## 0.1.7
+- SEQ: an 8-step sequencer in the window, the DAW plugin and VCV Rack (new Noodles SEQ module): play modes,
+  scales, 1-8 steps, 1-3 octaves, and it follows the DAW's play and stop.
+- A third look, "Black, new knobs", and every panel and module follows the look you pick.
+- Electra One: a sixth page, SEQ. Import the new preset and script to get it.
+- Click "Update available" to open the download page.
